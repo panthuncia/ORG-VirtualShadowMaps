@@ -49,11 +49,11 @@ public:
         std::shared_ptr<org::Buffer> tileWorkBuffer,
         std::shared_ptr<org::Buffer> tileCountBuffer,
         std::shared_ptr<org::Buffer> indirectArgsBuffer,
-        std::shared_ptr<org::Buffer> markClipmapDataBuffer,
         std::shared_ptr<org::Buffer> markedBlocksMaskBuffer,
         std::shared_ptr<org::Buffer> markedBlocksListBuffer,
         std::shared_ptr<org::Buffer> markedBlocksCountBuffer,
         std::shared_ptr<org::Buffer> receiverSubpageMaskBuffer,
+        uint32_t maskReceiverSubpageMode,
         std::shared_ptr<const vsm::IFrameSource> frameSource);
 
     VirtualShadowMapMarkPagesBindings Declare(org::PassBuilder& builder);
@@ -71,11 +71,11 @@ private:
     std::shared_ptr<org::Buffer> m_tileWorkBuffer;
     std::shared_ptr<org::Buffer> m_tileCountBuffer;
     std::shared_ptr<org::Buffer> m_indirectArgsBuffer;
-    std::shared_ptr<org::Buffer> m_markClipmapDataBuffer;
     std::shared_ptr<org::Buffer> m_markedBlocksMaskBuffer;
     std::shared_ptr<org::Buffer> m_markedBlocksListBuffer;
     std::shared_ptr<org::Buffer> m_markedBlocksCountBuffer;
     std::shared_ptr<org::Buffer> m_receiverSubpageMaskBuffer;
+    uint32_t m_maskReceiverSubpageMode = 0u; // the mode the mask was made for
     uint32_t m_activeClipmapCount = 0u;
     uint32_t m_receiverSubpageMode = 0u;
 };

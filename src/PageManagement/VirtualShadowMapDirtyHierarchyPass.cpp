@@ -8,7 +8,7 @@
 #include <VSM/VsmNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
-#include <VSM/RootConstants/clodVirtualShadowDirtyHierarchyRootConstants.h>
+#include <VSM/RootConstants/vsmDirtyHierarchyRootConstants.h>
 
 namespace vsm {
 
@@ -29,14 +29,14 @@ VirtualShadowMapDirtyHierarchyPass::VirtualShadowMapDirtyHierarchyPass(
 VirtualShadowMapDirtyHierarchyBindings VirtualShadowMapDirtyHierarchyPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    builder.ConstantBuffer(VsmIn::View::FrameConstants);
+    builder.ConstantBuffer(Vsm::Frame);
     std::vector<org::UavView> mipViews;
     for (uint32_t mip = 0; mip < m_dirtyHierarchyTexture->GetMipLevels(); ++mip)
         mipViews.push_back({static_cast<uint32_t>(org::UAVViewType::Texture2DArrayFull), mip});
     auto hierarchy = builder.UnorderedAccess(Subresources(m_dirtyHierarchyTexture, org::FromMip{0}), std::span<const org::UavView>{mipViews});
     return {
         m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
-            L"CLodVirtualShadowBuildDirtyHierarchyCSMain", "CLod.VirtualShadow.DirtyHierarchy.PSO")),
+            L"VsmBuildDirtyHierarchyCSMain", "CLod.VirtualShadow.DirtyHierarchy.PSO")),
         builder.ShaderResource(Subresources(m_pageTableTexture, org::Mip{0, 1}), {static_cast<uint32_t>(org::SRVViewType::Texture2DArrayFull)}),
         std::move(hierarchy.views),
         builder.ShaderResource(m_clipmapInfoBuffer)};
@@ -45,7 +45,7 @@ VirtualShadowMapDirtyHierarchyBindings VirtualShadowMapDirtyHierarchyPass::Decla
 VirtualShadowMapDirtyHierarchyFrame VirtualShadowMapDirtyHierarchyPass::Prepare(
     const VirtualShadowMapDirtyHierarchyBindings&, const org::PassPrepareContext&) const {
     return {vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services)).pageTableResolution,
-        CLodVirtualShadowActiveSliceCount(m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed))};
+        VsmActiveSliceCount(m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed))};
 }
 
 void VirtualShadowMapDirtyHierarchyPass::Record(const VirtualShadowMapDirtyHierarchyBindings& bindings,
@@ -59,14 +59,14 @@ void VirtualShadowMapDirtyHierarchyPass::Record(const VirtualShadowMapDirtyHiera
         const uint32_t dst = pageTable ? src : (src > 1u ? src >> 1u : 1u);
         if (!pageTable) recording.UavBarrier();
         org::modules::record::MiscConstants constants{};
-        constants[CLOD_VIRTUAL_SHADOW_DIRTY_HIERARCHY_SOURCE_DESCRIPTOR_INDEX] = pageTable
+        constants[VSM_DIRTY_HIERARCHY_SOURCE_DESCRIPTOR_INDEX] = pageTable
             ? recording.Index(bindings.pageTable)
             : recording.Index(bindings.hierarchy[mip - 1u]);
-        constants[CLOD_VIRTUAL_SHADOW_DIRTY_HIERARCHY_DEST_DESCRIPTOR_INDEX] = recording.Index(bindings.hierarchy[mip]);
-        constants[CLOD_VIRTUAL_SHADOW_DIRTY_HIERARCHY_SOURCE_IS_PAGE_TABLE] = pageTable ? 1u : 0u;
-        constants[CLOD_VIRTUAL_SHADOW_DIRTY_HIERARCHY_SOURCE_RESOLUTION] = src;
-        constants[CLOD_VIRTUAL_SHADOW_DIRTY_HIERARCHY_CLIPMAP_COUNT] = sliceCount;
-        constants[CLOD_VIRTUAL_SHADOW_DIRTY_HIERARCHY_CLIPMAP_INFO_DESCRIPTOR_INDEX] = recording.Index(bindings.clipmapInfo);
+        constants[VSM_DIRTY_HIERARCHY_DEST_DESCRIPTOR_INDEX] = recording.Index(bindings.hierarchy[mip]);
+        constants[VSM_DIRTY_HIERARCHY_SOURCE_IS_PAGE_TABLE] = pageTable ? 1u : 0u;
+        constants[VSM_DIRTY_HIERARCHY_SOURCE_RESOLUTION] = src;
+        constants[VSM_DIRTY_HIERARCHY_CLIPMAP_COUNT] = sliceCount;
+        constants[VSM_DIRTY_HIERARCHY_CLIPMAP_INFO_DESCRIPTOR_INDEX] = recording.Index(bindings.clipmapInfo);
         org::modules::record::PushMiscConstants(recording, constants);
         const uint32_t groups = (dst + 7u) / 8u;
         recording.Commands().Dispatch(groups, groups, sliceCount);

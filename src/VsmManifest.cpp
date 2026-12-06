@@ -15,8 +15,6 @@ const org::ModuleManifest& Manifest()
         org::ModuleManifest m;
         m.module = "VirtualShadows";
         m.imports = {
-            { .logical = std::string(VsmIn::View::Cameras), .required = true, .kind = org::ResourceKind::Buffer },
-            { .logical = std::string(VsmIn::View::FrameConstants), .required = true, .kind = org::ResourceKind::Buffer },
             { .logical = std::string(VsmIn::View::PrimaryLinearDepth), .required = true, .kind = org::ResourceKind::Texture },
         };
         m.anchorsUsed = { std::string(kHostAnchorFrameBegin) };

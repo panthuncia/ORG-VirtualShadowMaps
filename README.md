@@ -12,7 +12,9 @@ ClusterLOD (ORG-ClusterLOD) is one writer; others are hosts' own (grass, strand 
 The writer contract is here: `vsm::IWriter`, `vsm::WriterContext`, `vsm::WriterRegistry`, `vsm::InvalidationQueue`,
 `vsm::State` (resolution configuration and the sun's clipmap classification) and the anchors `vsm.prepare`,
 `vsm.raster.begin`, `vsm.raster.end` and `vsm.finalize`. So are the VSM's shaders (`shaders/`: page management and the
-`vsm.writer.v1` contract, `vsmWriter.v1.hlsli`) and the pass constant headers they share with the passes
+`vsm.writer.v1` contract, `vsmWriter.v1.hlsli`; the `vsm.receiver.v1` lookup, `vsmReceiver.v1.hlsli`, with
+`vsm::DeclareReceiverReads`, the receiver settings `VSM/VsmSettings.h` and the debug views `VSM/VsmDebugViews.h`) and the
+pass constant headers they share with the passes
 (`include/VSM/RootConstants/`), the page management passes (`src/PageManagement/`) and the graph extension that runs
 them (`vsm::Extension` over a per-build `vsm::Build`, `include/VSM/VsmExtension.h`). The extension gathers every
 writer's passes, CLod's shadow variant included: it is a plain `vsm::IWriter` whose raster is CLod's culling and raster
@@ -23,8 +25,9 @@ chain.
 A host compiles the shaders at run time. `vsm_stage_module_shaders(<target> <dir>)` copies them into `<dir>` (the shaders,
 `VSM/RootConstants/` and the OMS module ABI headers under `ORGModuleServices/Modules/`); the host registers `<dir>` as the
 `VsmShaders/` include prefix, and every include among them is spelled through it. The page management includes one host
-file, `host/vsm_view.hlsli`, from the host's shader root: the host view interface (cameras, frame constants, primary linear
-depth), whose resources are the logical inputs `VsmIn::View::*` (`VSM/VsmNames.h`).
+file, `host/vsm_view.hlsli`, from the host's shader root: the host view interface, one accessor for the primary view's
+linear depth (`VsmIn::View::PrimaryLinearDepth`, `VSM/VsmNames.h`). Everything else a frame needs reaches the VSM on the CPU
+through `vsm::IFrameSource` and is written into `Vsm::Frame`.
 
 ## Building
 

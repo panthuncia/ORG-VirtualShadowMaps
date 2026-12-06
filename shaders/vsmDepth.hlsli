@@ -42,11 +42,9 @@ float VsmDecodeDepth(
 // casters require no additional adjustment here.
 float VsmDepthToCachedPageSpace(
     float currentLinearDepth,
-    uint physicalPageIndex,
-    uint shadowCameraBufferIndex)
+    uint physicalPageIndex)
 {
     (void)physicalPageIndex;
-    (void)shadowCameraBufferIndex;
     return currentLinearDepth;
 }
 

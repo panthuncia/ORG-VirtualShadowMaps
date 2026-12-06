@@ -19,7 +19,7 @@ namespace vsm {
 
 struct VirtualShadowMapAdmitPagesBindings {
     org::modules::ModulePipeline admitPipeline, applyUpgradesPipeline;
-    org::DeclaredViewToken pageTable, dirtyPageFlags, pageMetadata, clipmapInfo, compactShadowCameras, stats;
+    org::DeclaredViewToken pageTable, dirtyPageFlags, pageMetadata, clipmapInfo, sliceCameras, stats;
     std::vector<org::DeclaredViewToken> upgradeInputs;
 };
 
@@ -49,7 +49,7 @@ public:
         std::vector<std::shared_ptr<org::Buffer>> upgradeInputBuffers,
         std::shared_ptr<org::Buffer> pageMetadataBuffer,
         std::shared_ptr<org::Buffer> clipmapInfoBuffer,
-        std::shared_ptr<org::Buffer> compactShadowCamerasBuffer,
+        std::shared_ptr<org::Buffer> sliceCamerasBuffer,
         std::shared_ptr<org::Buffer> statsBuffer,
         vsm::UpgradeQueue upgradeQueue);
 
@@ -67,7 +67,7 @@ private:
     std::vector<std::shared_ptr<org::Buffer>> m_upgradeInputBuffers;
     std::shared_ptr<org::Buffer> m_pageMetadataBuffer;
     std::shared_ptr<org::Buffer> m_clipmapInfoBuffer;
-    std::shared_ptr<org::Buffer> m_compactShadowCamerasBuffer;
+    std::shared_ptr<org::Buffer> m_sliceCamerasBuffer;
     std::shared_ptr<org::Buffer> m_statsBuffer;
     vsm::UpgradeQueue m_upgradeQueue;
 };

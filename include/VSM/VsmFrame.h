@@ -39,6 +39,8 @@ struct ShadowLights {
 
 // What the VSM reads of the host's frame.
 struct Frame {
+    // The host's frame index, increasing by one per frame. Page metadata stamps it (allocation, clear epochs, cooldowns).
+    uint32_t frameIndex = 0;
     uint32_t renderWidth = 0;
     uint32_t renderHeight = 0;
     std::vector<FrameView> views;

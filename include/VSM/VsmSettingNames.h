@@ -6,52 +6,52 @@
 // settings). The VSM reads them through its host's settings service (VSM/VsmServices.h). The names keep their CLod prefix
 // until the VSM's settings are renamed.
 
-inline constexpr const char* CLodDisableVirtualShadowPageCachingSettingName = "clodDisableVirtualShadowPageCaching";
-inline constexpr const char* CLodDirectionalVirtualShadowMaxBackingResolutionSettingName = "clodDirectionalVirtualShadowMaxBackingResolution";
-inline constexpr const char* CLodDirectionalVirtualShadowMaxPhysicalPagesSettingName = "clodDirectionalVirtualShadowMaxPhysicalPages";
-inline constexpr const char* CLodDirectionalVirtualShadowLodBiasSettingName = "clodDirectionalVirtualShadowLodBias";
-inline constexpr const char* CLodDirectionalVirtualShadowAutoLodBiasSettingName = "clodDirectionalVirtualShadowAutoLodBias";
-inline constexpr const char* CLodDirectionalVirtualShadowAutoLodBiasScaleSettingName = "clodDirectionalVirtualShadowAutoLodBiasScale";
-inline constexpr const char* CLodDirectionalVirtualShadowPredictiveLodInvalidationSettingName = "clodDirectionalVirtualShadowPredictiveLodInvalidation";
-inline constexpr const char* CLodDirectionalVirtualShadowPageRenderBudgetSettingName = "clodDirectionalVirtualShadowPageRenderBudget";
-inline constexpr const char* CLodDirectionalVirtualShadowUpgradePageRenderBudgetSettingName = "clodDirectionalVirtualShadowUpgradePageRenderBudget";
+inline constexpr const char* VsmDisableVirtualShadowPageCachingSettingName = "clodDisableVirtualShadowPageCaching";
+inline constexpr const char* VsmDirectionalMaxBackingResolutionSettingName = "clodDirectionalVirtualShadowMaxBackingResolution";
+inline constexpr const char* VsmDirectionalMaxPhysicalPagesSettingName = "clodDirectionalVirtualShadowMaxPhysicalPages";
+inline constexpr const char* VsmDirectionalLodBiasSettingName = "clodDirectionalVirtualShadowLodBias";
+inline constexpr const char* VsmDirectionalAutoLodBiasSettingName = "clodDirectionalVirtualShadowAutoLodBias";
+inline constexpr const char* VsmDirectionalAutoLodBiasScaleSettingName = "clodDirectionalVirtualShadowAutoLodBiasScale";
+inline constexpr const char* VsmDirectionalPredictiveLodInvalidationSettingName = "clodDirectionalVirtualShadowPredictiveLodInvalidation";
+inline constexpr const char* VsmDirectionalPageRenderBudgetSettingName = "clodDirectionalVirtualShadowPageRenderBudget";
+inline constexpr const char* VsmDirectionalUpgradePageRenderBudgetSettingName = "clodDirectionalVirtualShadowUpgradePageRenderBudget";
 // Frames a page waits after it was last rendered before a streaming upgrade may render it again. The upgrade stays
 // pending meanwhile, so refinements that arrive in the wait share one re-render and none are lost. 0 disables.
-inline constexpr const char* CLodVirtualShadowUpgradeCooldownFramesSettingName = "clodVirtualShadowUpgradeCooldownFrames";
+inline constexpr const char* VsmUpgradeCooldownFramesSettingName = "clodVirtualShadowUpgradeCooldownFrames";
 // The light whose virtual shadow map the VSM debug views show, by light buffer index; 0xFFFFFFFF is the sun. A light
 // that no longer has a virtual shadow map falls back to the sun.
-inline constexpr const char* CLodVirtualShadowDebugLightSettingName = "clodVirtualShadowDebugLight";
+inline constexpr const char* VsmDebugLightSettingName = "clodVirtualShadowDebugLight";
 // The lights that have a virtual shadow map this frame, for choosing one: their light buffer indices and labels, in
 // the same order. Published by the renderer when they change.
-inline constexpr const char* CLodVirtualShadowDebugLightIndicesSettingName = "clodVirtualShadowDebugLightIndices";
-inline constexpr const char* CLodVirtualShadowDebugLightLabelsSettingName = "clodVirtualShadowDebugLightLabels";
-inline constexpr const char* CLodDirectionalVirtualShadowReceiverSubpageModeSettingName = "clodDirectionalVirtualShadowReceiverSubpageMode";
-inline constexpr uint32_t CLodVirtualShadowReceiverSubpageModeOff = 0u;
-inline constexpr uint32_t CLodVirtualShadowReceiverSubpageMode4x4 = 4u;
-inline constexpr uint32_t CLodVirtualShadowReceiverSubpageMode8x8 = 8u;
-inline constexpr const char* CLodDirectionalVirtualShadowDynamicContentFilterSettingName = "clodDirectionalVirtualShadowDynamicContentFilter";
-inline constexpr const char* CLodDirectionalVirtualShadowSourceAngleDegreesSettingName = "clodDirectionalVirtualShadowSourceAngleDegrees";
+inline constexpr const char* VsmDebugLightIndicesSettingName = "clodVirtualShadowDebugLightIndices";
+inline constexpr const char* VsmDebugLightLabelsSettingName = "clodVirtualShadowDebugLightLabels";
+inline constexpr const char* VsmDirectionalReceiverSubpageModeSettingName = "clodDirectionalVirtualShadowReceiverSubpageMode";
+inline constexpr uint32_t VsmReceiverSubpageModeOff = 0u;
+inline constexpr uint32_t VsmReceiverSubpageMode4x4 = 4u;
+inline constexpr uint32_t VsmReceiverSubpageMode8x8 = 8u;
+inline constexpr const char* VsmDirectionalDynamicContentFilterSettingName = "clodDirectionalVirtualShadowDynamicContentFilter";
+inline constexpr const char* VsmDirectionalSourceAngleDegreesSettingName = "clodDirectionalVirtualShadowSourceAngleDegrees";
 // How many local light faces (a spot light is one, a point light six) get virtual shadow maps at once, at most
-// CLodVirtualShadowMaxLocalFaceCount. 0 shadows no spot or point light.
-inline constexpr const char* CLodLocalVirtualShadowMaxFacesSettingName = "clodLocalVirtualShadowMaxFaces";
+// VsmMaxLocalFaceCount. 0 shadows no spot or point light.
+inline constexpr const char* VsmLocalMaxFacesSettingName = "clodLocalVirtualShadowMaxFaces";
 // Added to the mip a local light face's receivers request: positive is coarser.
-inline constexpr const char* CLodLocalVirtualShadowLodBiasSettingName = "clodLocalVirtualShadowLodBias";
-// Added to CLodLocalVirtualShadowLodBias for a face whose light moved in the last CLodVirtualShadowLocalMovingHoldFrames
+inline constexpr const char* VsmLocalLodBiasSettingName = "clodLocalVirtualShadowLodBias";
+// Added to VsmLocalLodBias for a face whose light moved in the last VsmLocalMovingHoldFrames
 // frames. A moving light's faces start over every frame, so every page they need renders every frame: drawing them
 // coarser keeps that bounded. The finer pages follow once the light stops.
-inline constexpr const char* CLodLocalVirtualShadowMovingLodBiasSettingName = "clodLocalVirtualShadowMovingLodBias";
+inline constexpr const char* VsmLocalMovingLodBiasSettingName = "clodLocalVirtualShadowMovingLodBias";
 // Diagnostic: every local light face starts over every frame and counts as moving, as if its light moved. Measures the
 // cost of moving lights repeatably with the lights held still.
-inline constexpr const char* CLodLocalVirtualShadowForceInvalidateSettingName = "clodLocalVirtualShadowForceInvalidate";
-inline constexpr const char* CLodDirectionalVirtualShadowSmrtRayCountDirectionalSettingName = "clodDirectionalVirtualShadowSmrtRayCountDirectional";
-inline constexpr const char* CLodDirectionalVirtualShadowSmrtSamplesPerRayDirectionalSettingName = "clodDirectionalVirtualShadowSmrtSamplesPerRayDirectional";
-inline constexpr const char* CLodDirectionalVirtualShadowSmrtMaxRayAngleFromLightDegreesSettingName = "clodDirectionalVirtualShadowSmrtMaxRayAngleFromLightDegrees";
-inline constexpr const char* CLodDirectionalVirtualShadowSmrtRayLengthScaleDirectionalSettingName = "clodDirectionalVirtualShadowSmrtRayLengthScaleDirectional";
-inline constexpr const char* CLodDirectionalVirtualShadowSmrtMaxTraceDistanceWorldSettingName = "clodDirectionalVirtualShadowSmrtMaxTraceDistanceWorld";
-inline constexpr const char* CLodDirectionalVirtualShadowSmrtMaxLateralTexelsSettingName = "clodDirectionalVirtualShadowSmrtMaxLateralTexels";
-inline constexpr const char* CLodDirectionalVirtualShadowReceiverTraceEnabledSettingName = "clodDirectionalVirtualShadowReceiverTraceEnabled";
-inline constexpr const char* CLodDirectionalVirtualShadowReceiverTraceSampleCountSettingName = "clodDirectionalVirtualShadowReceiverTraceSampleCount";
-inline constexpr const char* CLodDirectionalVirtualShadowReceiverTraceMaxDistanceWorldSettingName = "clodDirectionalVirtualShadowReceiverTraceMaxDistanceWorld";
-inline constexpr const char* CLodDirectionalVirtualShadowReceiverTraceUncertaintyScaleSettingName = "clodDirectionalVirtualShadowReceiverTraceUncertaintyScale";
-inline constexpr const char* CLodDirectionalVirtualShadowReceiverTraceDepthSafetyScaleSettingName = "clodDirectionalVirtualShadowReceiverTraceDepthSafetyScale";
-inline constexpr const char* CLodSkinnedShadowDynamicClipmapCountOverrideSettingName = "clodSkinnedShadowDynamicClipmapCountOverride";
+inline constexpr const char* VsmLocalForceInvalidateSettingName = "clodLocalVirtualShadowForceInvalidate";
+inline constexpr const char* VsmDirectionalSmrtRayCountDirectionalSettingName = "clodDirectionalVirtualShadowSmrtRayCountDirectional";
+inline constexpr const char* VsmDirectionalSmrtSamplesPerRayDirectionalSettingName = "clodDirectionalVirtualShadowSmrtSamplesPerRayDirectional";
+inline constexpr const char* VsmDirectionalSmrtMaxRayAngleFromLightDegreesSettingName = "clodDirectionalVirtualShadowSmrtMaxRayAngleFromLightDegrees";
+inline constexpr const char* VsmDirectionalSmrtRayLengthScaleDirectionalSettingName = "clodDirectionalVirtualShadowSmrtRayLengthScaleDirectional";
+inline constexpr const char* VsmDirectionalSmrtMaxTraceDistanceWorldSettingName = "clodDirectionalVirtualShadowSmrtMaxTraceDistanceWorld";
+inline constexpr const char* VsmDirectionalSmrtMaxLateralTexelsSettingName = "clodDirectionalVirtualShadowSmrtMaxLateralTexels";
+inline constexpr const char* VsmDirectionalReceiverTraceEnabledSettingName = "clodDirectionalVirtualShadowReceiverTraceEnabled";
+inline constexpr const char* VsmDirectionalReceiverTraceSampleCountSettingName = "clodDirectionalVirtualShadowReceiverTraceSampleCount";
+inline constexpr const char* VsmDirectionalReceiverTraceMaxDistanceWorldSettingName = "clodDirectionalVirtualShadowReceiverTraceMaxDistanceWorld";
+inline constexpr const char* VsmDirectionalReceiverTraceUncertaintyScaleSettingName = "clodDirectionalVirtualShadowReceiverTraceUncertaintyScale";
+inline constexpr const char* VsmDirectionalReceiverTraceDepthSafetyScaleSettingName = "clodDirectionalVirtualShadowReceiverTraceDepthSafetyScale";
+inline constexpr const char* VsmSkinnedShadowDynamicClipmapCountOverrideSettingName = "clodSkinnedShadowDynamicClipmapCountOverride";

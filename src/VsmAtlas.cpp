@@ -34,6 +34,20 @@ std::shared_ptr<org::Buffer> MakePersistentBuffer(uint32_t elements, uint32_t st
 
 } // namespace
 
+std::shared_ptr<org::Buffer> MakeFrameBuffer()
+{
+    constexpr uint32_t size = (sizeof(VsmFrameInfo) + 255u) & ~255u;
+    auto buffer = org::Buffer::CreateShared(rhi::HeapType::DeviceLocal, size, false);
+    buffer->SetName(ResourceName("Frame"));
+    org::BufferBase::DescriptorRequirements views{};
+    views.createCBV = true;
+    views.cbvDesc = { .byteOffset = 0, .byteSize = size };
+    buffer->SetDescriptorRequirements(views);
+    buffer->RefreshDescriptorContents();
+    org::memory::SetResourceUsageHint(*buffer, kUsageHint);
+    return buffer;
+}
+
 std::shared_ptr<org::Buffer> MakeStructuredBuffer(uint32_t elements, uint32_t stride, bool unorderedAccess,
     bool unorderedAccessCounter, bool nonShaderVisibleUnorderedAccess, bool allowAlias)
 {
@@ -48,7 +62,7 @@ uint32_t UpgradeUploadSlotCount(const Services& services)
     return std::min<uint32_t>(static_cast<uint32_t>(static_cast<uint8_t>(services.TryGetInt("numFramesInFlight").value())) + 1u, 8u);
 }
 
-void EnsureDirectionalAtlas(DirectionalAtlas& atlas, const Services& services)
+void EnsureDirectionalAtlas(DirectionalAtlas& atlas, const Services& services, const AtlasReceiverOptions& receivers)
 {
     const ResolutionSettings settings = ReadResolutionSettings(services);
     const uint32_t backingResolution = ConfiguredBackingResolution(settings);
@@ -75,8 +89,8 @@ void EnsureDirectionalAtlas(DirectionalAtlas& atlas, const Services& services)
         org::memory::SetResourceUsageHint(*staticPhysicalPages, kUsageHint);
         atlas.physicalPages = std::move(physicalPages);
         atlas.staticPhysicalPages = std::move(staticPhysicalPages);
-        // The page metadata describes the physical pages: made again with them.
-        atlas.pageMetadata = MakePersistentBuffer(physicalPageCount, sizeof(CLodVirtualShadowPhysicalPageMeta), "Page Metadata Buffer");
+        // The physical page info describes the physical pages: made again with them.
+        atlas.pageMetadata = MakePersistentBuffer(physicalPageCount, sizeof(VsmPhysicalPageInfo), "Physical Page Info Buffer");
         atlas.backingResolution = backingResolution;
         atlas.physicalPageCount = physicalPageCount;
         ++atlas.generation;
@@ -86,22 +100,20 @@ void EnsureDirectionalAtlas(DirectionalAtlas& atlas, const Services& services)
     const auto makeBuffer = [&](std::shared_ptr<org::Resource>& slot, uint32_t elements, uint32_t stride, const char* name) {
         if (!slot) slot = MakePersistentBuffer(elements, stride, name);
     };
-    // Slice rows, then view rows (CLodVirtualShadowClipInfoRowCount).
-    makeBuffer(atlas.clipmapInfo, CLodVirtualShadowClipInfoRowCount, sizeof(CLodVirtualShadowClipmapInfo), "Clipmap Info Buffer");
-    makeBuffer(atlas.mainCamera, 1, sizeof(CLodVirtualShadowMainCameraInfo), "Compact Main Camera Buffer");
+    // One row per slice.
+    makeBuffer(atlas.clipmapInfo, VsmMaxSliceCount, sizeof(VsmClipmapInfo), "Clipmap Info Buffer");
+    if (!atlas.frame) atlas.frame = MakeFrameBuffer();
     // One per slice; both slices of a local face hold that face's camera.
-    makeBuffer(atlas.shadowCameras, CLodVirtualShadowMaxSliceCount, sizeof(CLodVirtualShadowCompactShadowCameraInfo),
-        "Compact Shadow Camera Buffer");
-    makeBuffer(atlas.pageViewInfo, CLodVirtualShadowMaxDirectionalPageViewInfoEntryCount(), sizeof(float) * 4u,
-        "Directional Page View Info Buffer");
-    makeBuffer(atlas.stats, 1, sizeof(CLodVirtualShadowStats), "Stats Buffer");
+    makeBuffer(atlas.shadowCameras, VsmMaxSliceCount, sizeof(VsmSliceCamera),
+        "Slice Camera Buffer");
+    makeBuffer(atlas.stats, 1, sizeof(VsmStats), "Stats Buffer");
     const uint32_t slotCount = UpgradeUploadSlotCount(services);
     if (atlas.upgradeUploadSlots.size() != slotCount) {
         atlas.upgradeUploadSlots.clear();
         for (uint32_t slotIndex = 0u; slotIndex < slotCount; ++slotIndex) {
             auto buffer = org::Buffer::CreateUnmaterializedStructuredBuffer(
-                CLodVirtualShadowMaxInvalidationInputs,
-                sizeof(CLodVirtualShadowUpgradeInvalidationInput),
+                VsmMaxInvalidationInputs,
+                sizeof(VsmUpgradeInvalidationInput),
                 false,
                 false,
                 false,
@@ -111,14 +123,42 @@ void EnsureDirectionalAtlas(DirectionalAtlas& atlas, const Services& services)
             atlas.upgradeUploadSlots.push_back(std::move(buffer));
         }
     }
+    if (receivers.telemetry && receivers.renderWidth != 0u && receivers.renderHeight != 0u) {
+        if (!atlas.receiverHistory || atlas.receiverHistoryWidth != receivers.renderWidth ||
+            atlas.receiverHistoryHeight != receivers.renderHeight) {
+            // New objects, never a resize, as for the physical pages.
+            auto history = org::PixelBuffer::CreateSharedUnmaterialized(ReceiverHistoryDescription(receivers.renderWidth, receivers.renderHeight));
+            history->SetName(ResourceName("Receiver History"));
+            org::memory::SetResourceUsageHint(*history, kUsageHint);
+            atlas.receiverHistory = std::move(history);
+            atlas.receiverHistoryWidth = receivers.renderWidth;
+            atlas.receiverHistoryHeight = receivers.renderHeight;
+        }
+    } else {
+        atlas.receiverHistory.reset();
+        atlas.receiverHistoryWidth = atlas.receiverHistoryHeight = 0u;
+    }
+}
+
+org::TextureDescription ReceiverHistoryDescription(uint32_t width, uint32_t height)
+{
+    org::TextureDescription desc;
+    desc.channels = 4;
+    desc.format = rhi::Format::R32G32B32A32_UInt;
+    desc.hasSRV = false;
+    desc.hasUAV = true;
+    desc.isArray = true;
+    desc.arraySize = 2;
+    desc.imageDimensions.emplace_back(width, height, 0, 0);
+    return desc;
 }
 
 org::TextureDescription PageTableDescription()
 {
     org::TextureDescription desc;
     org::ImageDimensions dims;
-    dims.width = CLodVirtualShadowMaxPageTableResolution;
-    dims.height = CLodVirtualShadowMaxPageTableResolution;
+    dims.width = VsmMaxPageTableResolution;
+    dims.height = VsmMaxPageTableResolution;
     dims.rowPitch = static_cast<uint64_t>(dims.width) * sizeof(uint32_t);
     dims.slicePitch = dims.rowPitch * static_cast<uint64_t>(dims.height);
     desc.imageDimensions.push_back(dims);
@@ -129,7 +169,7 @@ org::TextureDescription PageTableDescription()
     desc.hasUAV = true;
     desc.uavFormat = rhi::Format::R32_UInt;
     desc.isArray = true;
-    desc.arraySize = CLodVirtualShadowMaxSliceCount;
+    desc.arraySize = VsmMaxSliceCount;
     return desc;
 }
 
@@ -137,15 +177,15 @@ org::TextureDescription PhysicalPagesDescription(uint32_t backingResolution, uin
 {
     org::TextureDescription desc;
     org::ImageDimensions dims;
-    const uint32_t sanitizedBackingResolution = CLodVirtualShadowSanitizeBackingResolution(backingResolution);
+    const uint32_t sanitizedBackingResolution = VsmSanitizeBackingResolution(backingResolution);
     const uint32_t atlasPagesWide = (std::max)(
         1u,
-        CLodVirtualShadowPhysicalAtlasPagesWideFromPhysicalPageCount(maxPhysicalPages, sanitizedBackingResolution));
+        VsmPhysicalAtlasPagesWideFromPhysicalPageCount(maxPhysicalPages, sanitizedBackingResolution));
     const uint32_t atlasPagesHigh = (std::max)(
         1u,
-        CLodVirtualShadowPhysicalAtlasPagesHighFromPhysicalPageCount(maxPhysicalPages, sanitizedBackingResolution));
-    dims.width = atlasPagesWide * CLodVirtualShadowPhysicalPageSize;
-    dims.height = atlasPagesHigh * CLodVirtualShadowPhysicalPageSize;
+        VsmPhysicalAtlasPagesHighFromPhysicalPageCount(maxPhysicalPages, sanitizedBackingResolution));
+    dims.width = atlasPagesWide * VsmPhysicalPageSize;
+    dims.height = atlasPagesHigh * VsmPhysicalPageSize;
     dims.rowPitch = static_cast<uint64_t>(dims.width) * sizeof(uint32_t);
     dims.slicePitch = dims.rowPitch * static_cast<uint64_t>(dims.height);
     desc.imageDimensions.push_back(dims);
@@ -162,8 +202,8 @@ org::TextureDescription DirtyHierarchyDescription()
 {
     org::TextureDescription desc;
     org::ImageDimensions dims;
-    dims.width = CLodVirtualShadowMaxPageTableResolution;
-    dims.height = CLodVirtualShadowMaxPageTableResolution;
+    dims.width = VsmMaxPageTableResolution;
+    dims.height = VsmMaxPageTableResolution;
     dims.rowPitch = static_cast<uint64_t>(dims.width) * sizeof(uint32_t);
     dims.slicePitch = dims.rowPitch * static_cast<uint64_t>(dims.height);
     desc.imageDimensions.push_back(dims);
@@ -174,7 +214,7 @@ org::TextureDescription DirtyHierarchyDescription()
     desc.hasUAV = true;
     desc.uavFormat = rhi::Format::R32_UInt;
     desc.isArray = true;
-    desc.arraySize = CLodVirtualShadowMaxSliceCount;
+    desc.arraySize = VsmMaxSliceCount;
     desc.generateMipMaps = true;
     return desc;
 }

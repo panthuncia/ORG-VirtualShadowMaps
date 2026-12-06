@@ -11,6 +11,7 @@
 #include <VSM/VsmWriter.h>
 
 #include <VSM/VsmBuildOptions.h>
+#include <VSM/VsmSettingNames.h>
 
 #include "Interfaces/IResourceProvider.h"
 #include "Render/RenderGraph/RenderGraphExtension.h"
@@ -46,6 +47,9 @@ struct FrameResources {
     std::shared_ptr<org::Buffer> markedBlocksList;
     std::shared_ptr<org::Buffer> markedBlocksCount;
     std::shared_ptr<org::Buffer> receiverSubpageMask; // null unless a receiver subpage mode is set
+    // The mode receiverSubpageMask was made for (its stride). Its readers use this, not the live setting: a change to the
+    // setting rebuilds the graph, which makes a new mask.
+    uint32_t receiverSubpageMode = VsmReceiverSubpageModeOff;
     std::shared_ptr<org::Buffer> activeBlockMetadata;
     std::shared_ptr<org::Buffer> dynamicActiveBlockMetadata;
     std::shared_ptr<org::Buffer> freePhysicalPages;
@@ -54,12 +58,12 @@ struct FrameResources {
     std::shared_ptr<org::Buffer> dirtyPageFlags;
     std::shared_ptr<org::PixelBuffer> dirtyPageHierarchy;
     std::shared_ptr<org::Buffer> clipmapInfo;
-    std::shared_ptr<org::Buffer> markClipmapData;
-    std::shared_ptr<org::Buffer> compactMainCamera;
-    std::shared_ptr<org::Buffer> compactShadowCameras;
-    std::shared_ptr<org::Buffer> directionalPageViewInfo;
-    std::shared_ptr<org::Buffer> runtimeState;
+    std::shared_ptr<org::Buffer> frame; // Vsm::Frame (VsmFrameInfo)
+    std::shared_ptr<org::Buffer> sliceCameras;
+    std::shared_ptr<org::Buffer> viewSlices;
     std::shared_ptr<org::Buffer> stats;
+    // Vsm::ReceiverHistory, the atlas's (DirectionalAtlas::receiverHistory): null without receiver telemetry.
+    std::shared_ptr<org::Resource> receiverHistory;
     // Nonzero when a writer could not draw everything this frame (a dropped record or an overflowed queue): then pages that
     // received no depth are not known to be empty, and stay dirty. Cleared at setup; writers set it.
     std::shared_ptr<org::Buffer> writersIncomplete;

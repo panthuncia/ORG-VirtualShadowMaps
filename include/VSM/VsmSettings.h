@@ -1,0 +1,39 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include <ORGModuleServices/Modules/SettingsService.h>
+
+// The settings the VSM declares itself: the receiver's, SMRT (soft shadows from rays traced through the shadow map) and the
+// adaptive receiver trace (a screen trace that finds where a ray leaves the receiver). Names are in VSM/VsmSettingNames.h,
+// defaults in VSM/VsmLayout.h. The setup reads them each frame into Vsm::Frame, where receivers read them.
+namespace vsm {
+
+struct Services;
+
+// Every setting the VSM declares, with its default, range, category and description. A host that keeps its own typed settings
+// registers these under the same names before the VSM is built (an Int is a uint32_t count).
+std::vector<org::modules::SettingDesc> MakeSettingDescs();
+
+// Registers MakeSettingDescs through the host's settings service, if it has one. Returns how many the service refused.
+size_t RegisterSettings(const Services& services);
+
+// The receiver's settings for a frame, clamped as receivers use them. A missing setting reads as its default.
+struct ReceiverSettings {
+    uint32_t smrtRayCount = 0u;       // rays per pixel; 0 is off (at most 0xFFFF)
+    uint32_t smrtSamplesPerRay = 0u;  // at most 0xFFFF
+    float smrtMaxRayAngleFromLightDegrees = 0.0f;
+    float smrtMaxLateralTexels = 0.0f;
+    float smrtMaxTraceDistanceWorld = 0.0f;
+    float smrtRayLengthScale = 0.0f;
+    bool receiverTraceEnabled = false;
+    uint32_t receiverTraceSampleCount = 1u;  // 1 to 32
+    float receiverTraceMaxDistanceWorld = 0.0f;  // the rest at least 0
+    float receiverTraceUncertaintyScale = 0.0f;
+    float receiverTraceDepthSafetyScale = 0.0f;
+};
+ReceiverSettings ReadReceiverSettings(const Services& services);
+
+} // namespace vsm

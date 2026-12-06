@@ -17,7 +17,7 @@ namespace vsm {
 struct VirtualShadowMapInvalidatePagesBindings {
     org::modules::ModulePipeline boundsPipeline;
     org::DeclaredViewToken clipmapInfo, bounds;
-    org::DeclaredViewToken pageTable, dirtyFlags, pageMetadata, pageViewInfo, stats;
+    org::DeclaredViewToken pageTable, dirtyFlags, pageMetadata, stats;
 };
 struct VirtualShadowMapInvalidatePagesFrame {
     uint32_t pageTableResolution = 0;
@@ -37,7 +37,6 @@ public:
         std::shared_ptr<org::PixelBuffer> pageTableTexture,
         std::shared_ptr<org::Buffer> dirtyPageFlagsBuffer,
         std::shared_ptr<org::Buffer> pageMetadataBuffer,
-        std::shared_ptr<org::Buffer> directionalPageViewInfoBuffer,
         std::shared_ptr<org::Buffer> statsBuffer,
         // The writers' invalidations (bounds a writer's casters moved within, or "everything"). Null: none.
         std::shared_ptr<vsm::InvalidationQueue> extensionInvalidations = nullptr);
@@ -56,7 +55,6 @@ private:
     std::shared_ptr<org::PixelBuffer> m_pageTableTexture;
     std::shared_ptr<org::Buffer> m_dirtyPageFlagsBuffer;
     std::shared_ptr<org::Buffer> m_pageMetadataBuffer;
-    std::shared_ptr<org::Buffer> m_directionalPageViewInfoBuffer;
     std::shared_ptr<org::Buffer> m_statsBuffer;
     std::shared_ptr<org::Buffer> m_boundsInvalidationBuffer;
     std::shared_ptr<vsm::InvalidationQueue> m_extensionInvalidations;

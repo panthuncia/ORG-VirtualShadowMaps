@@ -7,7 +7,7 @@
 #include <VSM/VsmSettingNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
-#include <VSM/RootConstants/clodVirtualShadowComposeRootConstants.h>
+#include <VSM/RootConstants/vsmComposeRootConstants.h>
 
 namespace vsm {
 
@@ -31,7 +31,7 @@ VirtualShadowMapComposePagesBindings VirtualShadowMapComposePagesPass::Declare(o
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
-                L"CLodVirtualShadowComposePhysicalPagesCSMain", "CLod.VirtualShadow.ComposePhysicalPages.PSO",
+                L"VsmComposePhysicalPagesCSMain", "CLod.VirtualShadow.ComposePhysicalPages.PSO",
                 {{L"CLOD_VSM_TWO_LAYER_COMPOSE_VERSION", L"2"}})),
         builder.ShaderResource(m_staticPagesTexture), builder.UnorderedAccess(m_dynamicPagesTexture),
         builder.ShaderResource(m_pageTableTexture, {static_cast<uint32_t>(org::SRVViewType::Texture2DArrayFull)}), builder.ShaderResource(m_pageMetadataBuffer),
@@ -47,14 +47,14 @@ VirtualShadowMapComposePagesFrame VirtualShadowMapComposePagesPass::Prepare(
 void VirtualShadowMapComposePagesPass::Record(const VirtualShadowMapComposePagesBindings& bindings,
     const VirtualShadowMapComposePagesFrame& frame, org::PassRecordContext& recording) {
     org::modules::record::MiscConstants constants{};
-    constants[CLOD_VIRTUAL_SHADOW_COMPOSE_STATIC_PAGES_DESCRIPTOR_INDEX] = recording.Index(bindings.staticPages);
-    constants[CLOD_VIRTUAL_SHADOW_COMPOSE_DYNAMIC_PAGES_DESCRIPTOR_INDEX] = recording.Index(bindings.dynamicPages);
-    constants[CLOD_VIRTUAL_SHADOW_COMPOSE_PAGE_TABLE_DESCRIPTOR_INDEX] = recording.Index(bindings.pageTable);
-    constants[CLOD_VIRTUAL_SHADOW_COMPOSE_PAGE_METADATA_DESCRIPTOR_INDEX] = recording.Index(bindings.pageMetadata);
-    constants[CLOD_VIRTUAL_SHADOW_COMPOSE_PAGE_TABLE_RESOLUTION] = frame.pageTableResolution;
-    constants[CLOD_VIRTUAL_SHADOW_COMPOSE_PHYSICAL_PAGE_COUNT] = frame.maxPhysicalPages;
-    constants[CLOD_VIRTUAL_SHADOW_COMPOSE_PHYSICAL_ATLAS_PAGES_WIDE] = frame.physicalAtlasPagesWide;
-    constants[CLOD_VIRTUAL_SHADOW_COMPOSE_STATS_DESCRIPTOR_INDEX] = recording.Index(bindings.stats);
+    constants[VSM_COMPOSE_STATIC_PAGES_DESCRIPTOR_INDEX] = recording.Index(bindings.staticPages);
+    constants[VSM_COMPOSE_DYNAMIC_PAGES_DESCRIPTOR_INDEX] = recording.Index(bindings.dynamicPages);
+    constants[VSM_COMPOSE_PAGE_TABLE_DESCRIPTOR_INDEX] = recording.Index(bindings.pageTable);
+    constants[VSM_COMPOSE_PAGE_METADATA_DESCRIPTOR_INDEX] = recording.Index(bindings.pageMetadata);
+    constants[VSM_COMPOSE_PAGE_TABLE_RESOLUTION] = frame.pageTableResolution;
+    constants[VSM_COMPOSE_PHYSICAL_PAGE_COUNT] = frame.maxPhysicalPages;
+    constants[VSM_COMPOSE_PHYSICAL_ATLAS_PAGES_WIDE] = frame.physicalAtlasPagesWide;
+    constants[VSM_COMPOSE_STATS_DESCRIPTOR_INDEX] = recording.Index(bindings.stats);
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, frame.maxPhysicalPages);
 }
 

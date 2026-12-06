@@ -11,8 +11,8 @@
 #include <algorithm>
 #include <tracy/Tracy.hpp>
 
-#include <VSM/RootConstants/clodVirtualShadowAdmitPagesRootConstants.h>
-#include <VSM/RootConstants/clodVirtualShadowApplyUpgradesRootConstants.h>
+#include <VSM/RootConstants/vsmAdmitPagesRootConstants.h>
+#include <VSM/RootConstants/vsmApplyUpgradesRootConstants.h>
 
 namespace vsm {
 
@@ -24,7 +24,7 @@ VirtualShadowMapAdmitPagesPass::VirtualShadowMapAdmitPagesPass(
     std::vector<std::shared_ptr<org::Buffer>> upgradeInputBuffers,
     std::shared_ptr<org::Buffer> pageMetadataBuffer,
     std::shared_ptr<org::Buffer> clipmapInfoBuffer,
-    std::shared_ptr<org::Buffer> compactShadowCamerasBuffer,
+    std::shared_ptr<org::Buffer> sliceCamerasBuffer,
     std::shared_ptr<org::Buffer> statsBuffer,
     vsm::UpgradeQueue upgradeQueue)
     : m_services(services)
@@ -34,7 +34,7 @@ VirtualShadowMapAdmitPagesPass::VirtualShadowMapAdmitPagesPass(
     , m_upgradeInputBuffers(std::move(upgradeInputBuffers))
     , m_pageMetadataBuffer(std::move(pageMetadataBuffer))
     , m_clipmapInfoBuffer(std::move(clipmapInfoBuffer))
-    , m_compactShadowCamerasBuffer(std::move(compactShadowCamerasBuffer))
+    , m_sliceCamerasBuffer(std::move(sliceCamerasBuffer))
     , m_statsBuffer(std::move(statsBuffer))
     , m_upgradeQueue(std::move(upgradeQueue))
 {
@@ -43,17 +43,17 @@ VirtualShadowMapAdmitPagesPass::VirtualShadowMapAdmitPagesPass(
 VirtualShadowMapAdmitPagesBindings VirtualShadowMapAdmitPagesPass::Declare(org::PassBuilder& declaration)
 {
     declaration.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    declaration.ConstantBuffer(VsmIn::View::FrameConstants);
+    declaration.ConstantBuffer(Vsm::Frame);
     VirtualShadowMapAdmitPagesBindings bindings{
         m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
-            L"CLodVirtualShadowAdmitPagesCSMain", "CLod.VirtualShadow.AdmitPages.PSO")),
+            L"VsmAdmitPagesCSMain", "CLod.VirtualShadow.AdmitPages.PSO")),
         m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
-            L"CLodVirtualShadowApplyExactUpgradesCSMain", "CLod.VirtualShadow.ApplyUpgrades.PSO")),
+            L"VsmApplyExactUpgradesCSMain", "CLod.VirtualShadow.ApplyUpgrades.PSO")),
         declaration.UnorderedAccess(m_pageTableTexture, {static_cast<uint32_t>(org::UAVViewType::Texture2DArrayFull)}),
         declaration.UnorderedAccess(m_dirtyPageFlagsBuffer),
         declaration.UnorderedAccess(m_pageMetadataBuffer),
         declaration.ShaderResource(m_clipmapInfoBuffer),
-        declaration.ShaderResource(m_compactShadowCamerasBuffer),
+        declaration.ShaderResource(m_sliceCamerasBuffer),
         declaration.UnorderedAccess(m_statsBuffer)};
     bindings.upgradeInputs.reserve(m_upgradeInputBuffers.size());
     for (const auto& buffer : m_upgradeInputBuffers) {
@@ -68,9 +68,9 @@ VirtualShadowMapAdmitPagesFrame VirtualShadowMapAdmitPagesPass::Prepare(
     VirtualShadowMapAdmitPagesFrame frame{};
     const auto upgrades = m_upgradeQueue.Pending();
     frame.pageTableResolution = vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services)).pageTableResolution;
-    frame.normalBudget = static_cast<uint32_t>(m_services.TryGetInt(CLodDirectionalVirtualShadowPageRenderBudgetSettingName).value());
-    frame.upgradeBudget = static_cast<uint32_t>(m_services.TryGetInt(CLodDirectionalVirtualShadowUpgradePageRenderBudgetSettingName).value());
-    frame.upgradeCooldownFrames = static_cast<uint32_t>(m_services.TryGetInt(CLodVirtualShadowUpgradeCooldownFramesSettingName).value());
+    frame.normalBudget = static_cast<uint32_t>(m_services.TryGetInt(VsmDirectionalPageRenderBudgetSettingName).value());
+    frame.upgradeBudget = static_cast<uint32_t>(m_services.TryGetInt(VsmDirectionalUpgradePageRenderBudgetSettingName).value());
+    frame.upgradeCooldownFrames = static_cast<uint32_t>(m_services.TryGetInt(VsmUpgradeCooldownFramesSettingName).value());
     frame.upgrades.reserve(upgrades.size());
     for (const auto& entry : upgrades) {
         const auto& work = entry->work;
@@ -80,7 +80,7 @@ VirtualShadowMapAdmitPagesFrame VirtualShadowMapAdmitPagesPass::Prepare(
         frame.upgrades.push_back({static_cast<uint32_t>(std::distance(m_upgradeInputBuffers.begin(), found)), work.inputCount});
     }
     m_upgradeQueue.Reserve(upgrades, preparation);
-    frame.activeSliceCount = CLodVirtualShadowActiveSliceCount(m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed));
+    frame.activeSliceCount = VsmActiveSliceCount(m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed));
     return frame;
 }
 
@@ -99,13 +99,13 @@ void VirtualShadowMapAdmitPagesPass::Record(const VirtualShadowMapAdmitPagesBind
     };
     for (const auto& upgrade : frame.upgrades) {
         org::modules::record::MiscConstants c{};
-        c[CLOD_VIRTUAL_SHADOW_APPLY_UPGRADES_INPUTS_DESCRIPTOR_INDEX] = recording.Index(bindings.upgradeInputs[upgrade.inputIndex]);
-        c[CLOD_VIRTUAL_SHADOW_APPLY_UPGRADES_INPUT_COUNT] = upgrade.inputCount;
-        c[CLOD_VIRTUAL_SHADOW_APPLY_UPGRADES_PAGE_TABLE_DESCRIPTOR_INDEX] = pageTable;
-        c[CLOD_VIRTUAL_SHADOW_APPLY_UPGRADES_DIRTY_FLAGS_DESCRIPTOR_INDEX] = dirtyPageFlags;
-        c[CLOD_VIRTUAL_SHADOW_APPLY_UPGRADES_STATS_DESCRIPTOR_INDEX] = stats;
-        c[CLOD_VIRTUAL_SHADOW_APPLY_UPGRADES_PAGE_METADATA_DESCRIPTOR_INDEX] = pageMetadata;
-        c[CLOD_VIRTUAL_SHADOW_APPLY_UPGRADES_CLIPMAP_COUNT] = CLodVirtualShadowMaxSliceCount;
+        c[VSM_APPLY_UPGRADES_INPUTS_DESCRIPTOR_INDEX] = recording.Index(bindings.upgradeInputs[upgrade.inputIndex]);
+        c[VSM_APPLY_UPGRADES_INPUT_COUNT] = upgrade.inputCount;
+        c[VSM_APPLY_UPGRADES_PAGE_TABLE_DESCRIPTOR_INDEX] = pageTable;
+        c[VSM_APPLY_UPGRADES_DIRTY_FLAGS_DESCRIPTOR_INDEX] = dirtyPageFlags;
+        c[VSM_APPLY_UPGRADES_STATS_DESCRIPTOR_INDEX] = stats;
+        c[VSM_APPLY_UPGRADES_PAGE_METADATA_DESCRIPTOR_INDEX] = pageMetadata;
+        c[VSM_APPLY_UPGRADES_CLIPMAP_COUNT] = VsmMaxSliceCount;
         step(bindings.applyUpgradesPipeline, c, (upgrade.inputCount + 63u) / 64u);
     }
     const uint32_t pageGroups = (frame.pageTableResolution * frame.pageTableResolution + 63u) / 64u;
@@ -114,16 +114,16 @@ void VirtualShadowMapAdmitPagesPass::Record(const VirtualShadowMapAdmitPagesBind
     for (uint32_t phaseIteration = 0; phaseIteration < 2; ++phaseIteration) {
         for (uint32_t clipmapIndex = 0; clipmapIndex < sliceCount; ++clipmapIndex) {
             org::modules::record::MiscConstants c{};
-            c[CLOD_VIRTUAL_SHADOW_ADMIT_PAGE_TABLE_DESCRIPTOR_INDEX] = pageTable;
-            c[CLOD_VIRTUAL_SHADOW_ADMIT_DIRTY_FLAGS_DESCRIPTOR_INDEX] = dirtyPageFlags;
-            c[CLOD_VIRTUAL_SHADOW_ADMIT_STATS_DESCRIPTOR_INDEX] = stats;
-            c[CLOD_VIRTUAL_SHADOW_ADMIT_PAGE_TABLE_RESOLUTION] = frame.pageTableResolution;
-            c[CLOD_VIRTUAL_SHADOW_ADMIT_CLIPMAP_INDEX] = clipmapIndex;
-            c[CLOD_VIRTUAL_SHADOW_ADMIT_NORMAL_BUDGET] = frame.normalBudget;
-            c[CLOD_VIRTUAL_SHADOW_ADMIT_UPGRADE_BUDGET] = frame.upgradeBudget;
-            c[CLOD_VIRTUAL_SHADOW_ADMIT_UPGRADE_COOLDOWN_FRAMES] = frame.upgradeCooldownFrames;
-            c[CLOD_VIRTUAL_SHADOW_ADMIT_PAGE_METADATA_DESCRIPTOR_INDEX] = pageMetadata;
-            c[CLOD_VIRTUAL_SHADOW_ADMIT_UPGRADE_PHASE] = 1u - phaseIteration;
+            c[VSM_ADMIT_PAGE_TABLE_DESCRIPTOR_INDEX] = pageTable;
+            c[VSM_ADMIT_DIRTY_FLAGS_DESCRIPTOR_INDEX] = dirtyPageFlags;
+            c[VSM_ADMIT_STATS_DESCRIPTOR_INDEX] = stats;
+            c[VSM_ADMIT_PAGE_TABLE_RESOLUTION] = frame.pageTableResolution;
+            c[VSM_ADMIT_CLIPMAP_INDEX] = clipmapIndex;
+            c[VSM_ADMIT_NORMAL_BUDGET] = frame.normalBudget;
+            c[VSM_ADMIT_UPGRADE_BUDGET] = frame.upgradeBudget;
+            c[VSM_ADMIT_UPGRADE_COOLDOWN_FRAMES] = frame.upgradeCooldownFrames;
+            c[VSM_ADMIT_PAGE_METADATA_DESCRIPTOR_INDEX] = pageMetadata;
+            c[VSM_ADMIT_UPGRADE_PHASE] = 1u - phaseIteration;
             step(bindings.admitPipeline, c, pageGroups);
         }
     }

@@ -22,8 +22,8 @@ struct DirectionalAtlas;
 // The buffers a host's diagnostics look the VSM's up by. Every other resource is published under no name.
 enum class DiagnosticBuffer : uint8_t {
     None,
-    Stats,        // CLodVirtualShadowStats (VSM/VsmLayout.h)
-    RuntimeState, // CLodVirtualShadowRuntimeState
+    Stats,        // VsmStats (VSM/VsmLayout.h)
+    Frame,        // VsmFrameInfo (Vsm::Frame)
 };
 
 // Lists one of the build's resources in the host's diagnostics, under its name and, for some, a buffer name.

@@ -6,6 +6,20 @@
 #include "VsmShaders/vsmClipmap.hlsli"
 #include "VsmShaders/vsmDepth.hlsli"
 
+// A writer pass declares Vsm::ClipmapInfo and Vsm::ViewSlices, and Vsm::SliceCameras when it reads a slice's camera.
+// These read them by name; slice must be below kVsmMaxSliceCount.
+VsmClipmapInfo VsmWriterLoadSlice(uint slice)
+{
+    StructuredBuffer<VsmClipmapInfo> slices = VsmSlicesBuffer();
+    return slices[slice];
+}
+
+VsmSliceCamera VsmWriterLoadSliceCamera(uint slice)
+{
+    StructuredBuffer<VsmSliceCamera> cameras = VsmSliceCamerasBuffer();
+    return cameras[slice];
+}
+
 // Public directional-VSM caster contract. Providers own their geometry,
 // culling and command formats; this file owns layer selection and depth output.
 static const uint kVsmWriterMobilityRigid = 0u;
@@ -41,7 +55,7 @@ float4 VsmWriterBuildBlockClipDistances(
     const uint2 blockOrigin = VsmBlockOriginFromBlockCoord(blockCoord);
     const uint2 rectMin = VsmUnpackBlockActiveRectMin(packedActiveRect);
     const uint2 rectMax = VsmUnpackBlockActiveRectMax(packedActiveRect);
-    const float pageTableResolution = max((float)clipmapInfo.pageTableResolution, 1.0f);
+    const float pageTableResolution = max((float)kVsmMaxPageTableResolution, 1.0f);
     const float2 uvMin = float2(blockOrigin + rectMin) / pageTableResolution;
     const float2 uvMax = float2(blockOrigin + rectMax + 1u) / pageTableResolution;
     const float ndcMinX = uvMin.x * 2.0f - 1.0f;
@@ -75,14 +89,13 @@ bool VsmWriterWriteDepthAtVirtualTexel(
     }
 
     const uint physicalPageIndex = pageEntry & kVsmPhysicalPageIndexMask;
-    const uint2 atlasPixel = VsmPhysicalAtlasPixel(physicalPageIndex, virtualTexelCoords, clipmapInfo);
     RWTexture2D<uint> physicalPages = ResourceDescriptorHeap[
         dynamicLayer ? dynamicPagesDescriptor : staticPagesDescriptor];
+    const uint2 atlasPixel = VsmPhysicalAtlasPixel(physicalPageIndex, virtualTexelCoords, physicalPages);
     const float pageSpaceLinearDepth = dynamicLayer
         ? VsmDepthToCachedPageSpace(
             linearDepth,
-            physicalPageIndex,
-            clipmapInfo.shadowCameraBufferIndex)
+            physicalPageIndex)
         : linearDepth;
     if (!isfinite(pageSpaceLinearDepth) || pageSpaceLinearDepth <= 0.0f)
     {

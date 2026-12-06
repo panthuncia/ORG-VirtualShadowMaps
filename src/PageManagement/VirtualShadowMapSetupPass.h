@@ -24,11 +24,11 @@ namespace vsm {
 struct VirtualShadowMapSetupBindings {
     org::modules::ModulePipeline pipeline;
     org::DeclaredViewToken pageTable, pageMetadata, allocationCount, dirtyFlags;
-    org::DeclaredViewToken clipmapInfo, markClipmapData, stats, runtimeState, fallbackCandidateCount;
+    org::DeclaredViewToken clipmapInfo, stats, fallbackCandidateCount;
 };
 struct VirtualShadowMapSetupFrame {
     uint32_t pageTableResolution = 0;
-    uint32_t sliceCount = 0; // CLodVirtualShadowActiveSliceCount() when prepared
+    uint32_t sliceCount = 0; // VsmActiveSliceCount() when prepared
     uint32_t packedConfig0 = 0, packedConfig1 = 0;
     uint32_t packedFlags = 0;
     float autoBiasScale = 0.0f;
@@ -46,11 +46,11 @@ public:
         std::shared_ptr<org::Buffer> allocationCountBuffer,
         std::shared_ptr<org::Buffer> dirtyPageFlagsBuffer,
         std::shared_ptr<org::Buffer> clipmapInfoBuffer,
-        std::shared_ptr<org::Buffer> markClipmapDataBuffer,
-        std::shared_ptr<org::Buffer> compactMainCameraBuffer,
-        std::shared_ptr<org::Buffer> compactShadowCameraBuffer,
+        // Vsm::Frame, uploaded here each frame.
+        std::shared_ptr<org::Buffer> frameBuffer,
+        std::shared_ptr<org::Buffer> sliceCameraBuffer,
+        std::shared_ptr<org::Buffer> viewSliceBuffer,
         std::shared_ptr<org::Buffer> statsBuffer,
-        std::shared_ptr<org::Buffer> runtimeStateBuffer,
         std::shared_ptr<org::Buffer> fallbackCandidateCountBuffer,
         // Cleared here each frame; writers set it when they could not draw everything.
         std::shared_ptr<org::Buffer> writersIncompleteBuffer,
@@ -76,11 +76,10 @@ private:
     std::shared_ptr<org::Buffer> m_allocationCountBuffer;
     std::shared_ptr<org::Buffer> m_dirtyPageFlagsBuffer;
     std::shared_ptr<org::Buffer> m_clipmapInfoBuffer;
-    std::shared_ptr<org::Buffer> m_markClipmapDataBuffer;
-    std::shared_ptr<org::Buffer> m_compactMainCameraBuffer;
-    std::shared_ptr<org::Buffer> m_compactShadowCameraBuffer;
+    std::shared_ptr<org::Buffer> m_frameBuffer;
+    std::shared_ptr<org::Buffer> m_sliceCameraBuffer;
+    std::shared_ptr<org::Buffer> m_viewSliceBuffer;
     std::shared_ptr<org::Buffer> m_statsBuffer;
-    std::shared_ptr<org::Buffer> m_runtimeStateBuffer;
     std::shared_ptr<org::Buffer> m_fallbackCandidateCountBuffer;
     std::shared_ptr<org::Buffer> m_writersIncompleteBuffer;
     std::shared_ptr<const vsm::IFrameSource> m_frameSource;
@@ -96,11 +95,11 @@ private:
     // Temporal setup state belongs to this graph generation. Keeping it on the
     // pass prevents a newly built graph from mutating history still selected by
     // an older retained generation.
-    std::array<CLodVirtualShadowClipmapInfo, CLodVirtualShadowMaxSupportedClipmapCount>
+    std::array<VsmClipmapInfo, VsmMaxSupportedClipmapCount>
         m_previousClipmapInfos{};
-    std::array<int64_t, CLodVirtualShadowMaxSupportedClipmapCount>
+    std::array<int64_t, VsmMaxSupportedClipmapCount>
         m_previousClipmapPageOffsetX{};
-    std::array<int64_t, CLodVirtualShadowMaxSupportedClipmapCount>
+    std::array<int64_t, VsmMaxSupportedClipmapCount>
         m_previousClipmapPageOffsetY{};
     DirectX::XMFLOAT3 m_previousDirectionalLightDirection{};
     DirectX::XMUINT2 m_previousRenderResolution{};
@@ -110,6 +109,8 @@ private:
     bool m_previousRenderResolutionValid = false;
     bool m_previousMarkCameraValid = false;
     bool m_warnedViewRowOverflow = false;
+    // The fixed atlas layout (virtual and page table resolutions, physical pages wide and high) the last frame used.
+    std::array<uint32_t, 4> m_previousAtlasLayout{};
     // What each local light face rendered last frame. A face whose light or camera changed has its slices invalidated.
     struct LocalFaceState {
         bool valid = false;
@@ -119,7 +120,7 @@ private:
         // Frames since the face's light last moved; UINT32_MAX for one that has not moved since it got the face.
         uint32_t framesSinceMoved = UINT32_MAX;
     };
-    std::array<LocalFaceState, CLodVirtualShadowMaxLocalFaceCount> m_previousLocalFaces{};
+    std::array<LocalFaceState, VsmMaxLocalFaceCount> m_previousLocalFaces{};
 };
 
 } // namespace vsm

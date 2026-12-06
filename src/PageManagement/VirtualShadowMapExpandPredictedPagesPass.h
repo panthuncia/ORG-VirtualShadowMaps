@@ -16,7 +16,7 @@ namespace vsm {
 struct VirtualShadowMapExpandPredictedPagesBindings {
     org::modules::ModulePipeline stampContentGenerationPipeline, expandPipeline, resetCandidateCountPipeline;
     org::DeclaredViewToken candidates, candidateCount, rawPages, rawCount, clipmapInfo;
-    org::DeclaredViewToken scratch, stats, pageTable, pageMetadata, pageViewInfo, writersIncomplete;
+    org::DeclaredViewToken scratch, stats, pageTable, pageMetadata, writersIncomplete;
     uint32_t physicalPageCount = 0;
 };
 
@@ -34,7 +34,6 @@ public:
         std::shared_ptr<org::Buffer> statsBuffer,
         std::shared_ptr<org::PixelBuffer> pageTableTexture,
         std::shared_ptr<org::Buffer> pageMetadataBuffer,
-        std::shared_ptr<org::Buffer> pageViewInfoBuffer,
         uint32_t physicalPageCount,
         // Nonzero when a writer could not draw everything this frame (Resources::writersIncomplete).
         std::shared_ptr<org::Buffer> writersIncompleteBuffer);
@@ -53,7 +52,6 @@ private:
     std::shared_ptr<org::Buffer> m_statsBuffer;
     std::shared_ptr<org::PixelBuffer> m_pageTableTexture;
     std::shared_ptr<org::Buffer> m_pageMetadataBuffer;
-    std::shared_ptr<org::Buffer> m_pageViewInfoBuffer;
     uint32_t m_physicalPageCount = 0u;
     std::shared_ptr<org::Buffer> m_writersIncompleteBuffer;
 };

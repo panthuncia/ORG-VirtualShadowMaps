@@ -15,7 +15,7 @@ namespace vsm {
 struct VirtualShadowMapResolveMarkedBlocksBindings {
     org::modules::ModulePipeline pipeline;
     org::DeclaredViewToken mask, list, count, requests, requestCount, clipmapData;
-    org::DeclaredViewToken pageTable, dirtyFlags, pageViewInfo, stats;
+    org::DeclaredViewToken pageTable, dirtyFlags, pageMetadata, stats;
 };
 struct VirtualShadowMapResolveMarkedBlocksFrame {
     uint32_t activeClipmapCount = 0;
@@ -32,10 +32,10 @@ public:
         std::shared_ptr<org::Buffer> markedBlocksCountBuffer,
         std::shared_ptr<org::Buffer> allocationRequestsBuffer,
         std::shared_ptr<org::Buffer> allocationCountBuffer,
-        std::shared_ptr<org::Buffer> markClipmapDataBuffer,
+        std::shared_ptr<org::Buffer> clipmapInfoBuffer,
         std::shared_ptr<org::PixelBuffer> pageTableTexture,
         std::shared_ptr<org::Buffer> dirtyPageFlagsBuffer,
-        std::shared_ptr<org::Buffer> directionalPageViewInfoBuffer,
+        std::shared_ptr<org::Buffer> pageMetadataBuffer,
         std::shared_ptr<org::Buffer> statsBuffer);
 
     VirtualShadowMapResolveMarkedBlocksBindings Declare(org::PassBuilder& builder);
@@ -54,10 +54,10 @@ private:
     std::shared_ptr<org::Buffer> m_markedBlocksCountBuffer;
     std::shared_ptr<org::Buffer> m_allocationRequestsBuffer;
     std::shared_ptr<org::Buffer> m_allocationCountBuffer;
-    std::shared_ptr<org::Buffer> m_markClipmapDataBuffer;
+    std::shared_ptr<org::Buffer> m_clipmapInfoBuffer;
     std::shared_ptr<org::PixelBuffer> m_pageTableTexture;
     std::shared_ptr<org::Buffer> m_dirtyPageFlagsBuffer;
-    std::shared_ptr<org::Buffer> m_directionalPageViewInfoBuffer;
+    std::shared_ptr<org::Buffer> m_pageMetadataBuffer;
     std::shared_ptr<org::Buffer> m_statsBuffer;
     uint32_t m_activeClipmapCount = 0u;
 };

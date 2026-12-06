@@ -15,7 +15,7 @@ namespace vsm {
 struct VirtualShadowMapClearPagesBindings {
     org::modules::ModulePipeline pipeline;
     org::DeclaredViewToken staticPages, dynamicPages, dirtyFlags, pageTable;
-    org::DeclaredViewToken pageMetadata, clipmapInfo, pageViewInfo, stats;
+    org::DeclaredViewToken pageMetadata, clipmapInfo, stats;
     bool dynamicContentFilter = false;
 };
 
@@ -36,7 +36,6 @@ public:
         std::shared_ptr<org::PixelBuffer> pageTableTexture,
         std::shared_ptr<org::Buffer> pageMetadataBuffer,
         std::shared_ptr<org::Buffer> clipmapInfoBuffer,
-        std::shared_ptr<org::Buffer> pageViewInfoBuffer,
         std::shared_ptr<org::Buffer> statsBuffer);
 
     VirtualShadowMapClearPagesBindings Declare(org::PassBuilder& builder);
@@ -55,7 +54,6 @@ private:
     std::shared_ptr<org::PixelBuffer> m_pageTableTexture;
     std::shared_ptr<org::Buffer> m_pageMetadataBuffer;
     std::shared_ptr<org::Buffer> m_clipmapInfoBuffer;
-    std::shared_ptr<org::Buffer> m_pageViewInfoBuffer;
     std::shared_ptr<org::Buffer> m_statsBuffer;
 };
 

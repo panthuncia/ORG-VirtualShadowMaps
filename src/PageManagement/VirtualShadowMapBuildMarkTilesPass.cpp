@@ -8,7 +8,7 @@
 #include <VSM/VsmSettingNames.h>
 #include "Render/Runtime/UploadTypes.h"
 #include "Resources/Buffers/Buffer.h"
-#include <VSM/RootConstants/clodVirtualShadowBuildMarkTilesRootConstants.h>
+#include <VSM/RootConstants/vsmBuildMarkTilesRootConstants.h>
 
 namespace vsm {
 
@@ -29,7 +29,7 @@ VirtualShadowMapBuildMarkTilesBindings VirtualShadowMapBuildMarkTilesPass::Decla
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
     builder.ShaderResource(Subresources(VsmIn::View::PrimaryLinearDepth, org::Mip{ 0, 1 }));
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
-                L"CLodVirtualShadowBuildMarkTilesCSMain", "CLod.VirtualShadow.BuildMarkTiles.PSO")),
+                L"VsmBuildMarkTilesCSMain", "CLod.VirtualShadow.BuildMarkTiles.PSO")),
         builder.UnorderedAccess(m_tileWorkBuffer), builder.UnorderedAccess(m_tileCountBuffer)};
 }
 
@@ -53,14 +53,14 @@ void VirtualShadowMapBuildMarkTilesPass::ShutdownPass() {}
 void VirtualShadowMapBuildMarkTilesPass::Record(const VirtualShadowMapBuildMarkTilesBindings& bindings,
     const VirtualShadowMapBuildMarkTilesFrame& frame, org::PassRecordContext& recording) {
     org::modules::record::MiscConstants constants{};
-    constants[CLOD_VIRTUAL_SHADOW_BUILD_MARK_TILES_TILE_WORK_DESCRIPTOR_INDEX] = recording.Index(bindings.tileWork);
-    constants[CLOD_VIRTUAL_SHADOW_BUILD_MARK_TILES_TILE_COUNT_DESCRIPTOR_INDEX] = recording.Index(bindings.tileCount);
-    constants[CLOD_VIRTUAL_SHADOW_BUILD_MARK_TILES_SCREEN_WIDTH] = frame.screenWidth;
-    constants[CLOD_VIRTUAL_SHADOW_BUILD_MARK_TILES_SCREEN_HEIGHT] = frame.screenHeight;
-    constants[CLOD_VIRTUAL_SHADOW_BUILD_MARK_TILES_MAX_TILE_COUNT] = CLodVirtualShadowMaxMarkTileCount;
+    constants[VSM_BUILD_MARK_TILES_TILE_WORK_DESCRIPTOR_INDEX] = recording.Index(bindings.tileWork);
+    constants[VSM_BUILD_MARK_TILES_TILE_COUNT_DESCRIPTOR_INDEX] = recording.Index(bindings.tileCount);
+    constants[VSM_BUILD_MARK_TILES_SCREEN_WIDTH] = frame.screenWidth;
+    constants[VSM_BUILD_MARK_TILES_SCREEN_HEIGHT] = frame.screenHeight;
+    constants[VSM_BUILD_MARK_TILES_MAX_TILE_COUNT] = VsmMaxMarkTileCount;
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants,
-        (frame.screenWidth + CLodVirtualShadowMarkTileSize - 1u) / CLodVirtualShadowMarkTileSize,
-        (frame.screenHeight + CLodVirtualShadowMarkTileSize - 1u) / CLodVirtualShadowMarkTileSize);
+        (frame.screenWidth + VsmMarkTileSize - 1u) / VsmMarkTileSize,
+        (frame.screenHeight + VsmMarkTileSize - 1u) / VsmMarkTileSize);
 }
 
 } // namespace vsm

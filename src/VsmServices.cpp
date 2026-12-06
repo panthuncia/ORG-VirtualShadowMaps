@@ -57,11 +57,11 @@ std::optional<double> Services::TryGetFloat(std::string_view id) const
 ResolutionSettings ReadResolutionSettings(const Services& services)
 {
     return ResolutionSettings{
-        .maxBackingResolution = static_cast<uint32_t>(services.TryGetInt(CLodDirectionalVirtualShadowMaxBackingResolutionSettingName).value()),
-        .maxPhysicalPages = static_cast<uint32_t>(services.TryGetInt(CLodDirectionalVirtualShadowMaxPhysicalPagesSettingName).value()),
-        .lodBias = static_cast<float>(services.TryGetFloat(CLodDirectionalVirtualShadowLodBiasSettingName).value()),
-        .autoLodBias = services.TryGetBool(CLodDirectionalVirtualShadowAutoLodBiasSettingName).value(),
-        .autoLodBiasScale = static_cast<float>(services.TryGetFloat(CLodDirectionalVirtualShadowAutoLodBiasScaleSettingName).value()),
+        .maxBackingResolution = static_cast<uint32_t>(services.TryGetInt(VsmDirectionalMaxBackingResolutionSettingName).value()),
+        .maxPhysicalPages = static_cast<uint32_t>(services.TryGetInt(VsmDirectionalMaxPhysicalPagesSettingName).value()),
+        .lodBias = static_cast<float>(services.TryGetFloat(VsmDirectionalLodBiasSettingName).value()),
+        .autoLodBias = services.TryGetBool(VsmDirectionalAutoLodBiasSettingName).value(),
+        .autoLodBiasScale = static_cast<float>(services.TryGetFloat(VsmDirectionalAutoLodBiasScaleSettingName).value()),
     };
 }
 

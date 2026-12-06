@@ -1,0 +1,19 @@
+#ifndef VSM_MARK_BLOCKS_ROOT_CONSTANTS_H
+#define VSM_MARK_BLOCKS_ROOT_CONSTANTS_H
+
+#define VSM_MARK_BLOCKS_TILE_WORK_DESCRIPTOR_INDEX UintRootConstant0
+#define VSM_MARK_BLOCKS_TILE_COUNT_DESCRIPTOR_INDEX UintRootConstant1
+#define VSM_MARK_BLOCKS_SCREEN_WIDTH UintRootConstant2
+#define VSM_MARK_BLOCKS_SCREEN_HEIGHT UintRootConstant3
+#define VSM_MARK_BLOCKS_ACTIVE_CLIPMAP_COUNT UintRootConstant4
+#define VSM_MARK_BLOCKS_CLIPMAP_INFO_DESCRIPTOR_INDEX UintRootConstant5
+#define VSM_MARK_BLOCKS_MASK_DESCRIPTOR_INDEX UintRootConstant6
+#define VSM_MARK_BLOCKS_LIST_DESCRIPTOR_INDEX UintRootConstant7
+#define VSM_MARK_BLOCKS_COUNT_DESCRIPTOR_INDEX UintRootConstant8
+#define VSM_MARK_BLOCKS_RECEIVER_MASK_DESCRIPTOR_INDEX UintRootConstant9
+#define VSM_MARK_BLOCKS_RECEIVER_MASK_ENABLED UintRootConstant10
+// Local light faces with slices this frame (g_vsmActiveLocalFaceCount). Each face's LOD bias is its
+// clipmap info's directionalLodBias.
+#define VSM_MARK_BLOCKS_LOCAL_FACE_COUNT UintRootConstant11
+
+#endif // VSM_MARK_BLOCKS_ROOT_CONSTANTS_H

@@ -29,20 +29,21 @@ namespace Vsm {
 	inline constexpr std::string_view ClipmapInfo = "Vsm::ClipmapInfo";
 	inline constexpr std::string_view PhysicalPages = "Vsm::PhysicalPages";
 	inline constexpr std::string_view PageTable = "Vsm::PageTable";
-	inline constexpr std::string_view PageMetadata = "Vsm::PageMetadata";
+	inline constexpr std::string_view PhysicalPageInfo = "Vsm::PhysicalPageInfo";
 	inline constexpr std::string_view Stats = "Vsm::Stats";
-	inline constexpr std::string_view DirectionalPageViewInfo = "Vsm::DirectionalPageViewInfo";
-	inline constexpr std::string_view CompactMainCamera = "Vsm::CompactMainCamera";
-	inline constexpr std::string_view CompactShadowCameras = "Vsm::CompactShadowCameras";
+	// With receiver telemetry: each receiver pixel's outcome, two slices ping-ponged by frame (RGBA32_UINT, render size).
+	inline constexpr std::string_view ReceiverHistory = "Vsm::ReceiverHistory";
+	// The frame as the VSM sees it (VsmFrameInfo, a constant buffer): frame index, configuration, the primary camera.
+	inline constexpr std::string_view Frame = "Vsm::Frame";
+	// The camera of each page table slice (VsmSliceCamera).
+	inline constexpr std::string_view SliceCameras = "Vsm::SliceCameras";
+	// The first slice each camera buffer index renders, or VsmInvalidSlice (uint, VsmMaxViewRowCount of them).
+	inline constexpr std::string_view ViewSlices = "Vsm::ViewSlices";
 } // namespace Vsm
 
-// What the VSM's page management reads from the host's views and frame (the VSM host view interface,
+// What the VSM's page management reads from the host's views (the rest of the frame comes in vsm::Frame) (the VSM host view interface,
 // shaders/host/vsm_view.hlsli). A host binds each to its own resource through org::ModuleBindings.
 namespace VsmIn::View {
-	// Camera buffer rows (VsmCamera): the shadow views' world-to-view matrices.
-	inline constexpr std::string_view Cameras = "VsmIn::View::Cameras";
-	// The frame's constants (VsmFrameConstants): frame index, directional clipmap count.
-	inline constexpr std::string_view FrameConstants = "VsmIn::View::FrameConstants";
 	// The primary view's linear depth, which page marking reads.
 	inline constexpr std::string_view PrimaryLinearDepth = "VsmIn::View::PrimaryLinearDepth";
 } // namespace VsmIn::View

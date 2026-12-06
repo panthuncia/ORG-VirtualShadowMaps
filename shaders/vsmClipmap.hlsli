@@ -47,11 +47,13 @@ static const uint kVsmMaxSliceCount =
     kVsmClipmapCount + kVsmMaxLocalFaceCount * kVsmLocalSlicesPerFace;
 // The view lookups' answer for a view that renders no slice.
 static const uint kVsmInvalidSlice = kVsmMaxSliceCount;
-// The clip info buffer holds one row per slice, then one view row per camera buffer index naming the slice that
-// camera renders (VsmFindClipmapIndexForView).
+// Vsm::ViewSlices holds, per camera buffer index, the first slice that camera renders (kVsmInvalidSlice for none)
+// (VsmFindClipmapIndexForView). A shadow view with a camera buffer index at or past kVsmMaxViewRowCount renders nothing.
 static const uint kVsmMaxViewRowCount = 512u;
-static const uint kVsmViewRowBase = kVsmMaxSliceCount;
-static const uint kVsmClipInfoRowCount = kVsmViewRowBase + kVsmMaxViewRowCount;
+#define VsmViewSlicesBuffer() ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::ViewSlices)]
+// Vsm::ClipmapInfo: one VsmClipmapInfo row per slice. Vsm::SliceCameras: one VsmSliceCamera per slice.
+#define VsmSlicesBuffer() ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::ClipmapInfo)]
+#define VsmSliceCamerasBuffer() ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::SliceCameras)]
 static const uint VsmDefaultClipmapCount = kVsmDefaultClipmapCount;
 static const uint VsmMaxSupportedClipmapCount = kVsmClipmapCount;
 static const uint kVsmPhysicalPageSize = 128u;
@@ -76,7 +78,6 @@ static const float kVsmDefaultDirectionalLodBias = 0.0f;
 static const uint kVsmMovedInstanceBitCapacity = 1u << 20;
 static const uint kVsmMovedInstanceBitWordCount =
     (kVsmMovedInstanceBitCapacity + 31u) / 32u;
-static const uint kInvalidShadowCameraIndex = 0xFFFFFFFFu;
 static const uint kVsmMarkTileSize = 16u;
 static const uint kVsmBlockPagesPerAxis = 4u;
 static const uint kVsmReceiverSubpagesPerAxis = 4u;
@@ -93,6 +94,8 @@ static const uint kVsmMaxBlocksPerClipmap =
 static const uint kVsmMaxMarkedBlockCount =
     kVsmMaxBlocksPerClipmap * kVsmMaxSliceCount;
 
+// Vsm::ClipmapInfo, one row per page table slice (kVsmMaxSliceCount). The page table and virtual resolutions are fixed
+// (kVsmMaxPageTableResolution, kVsmFixedVirtualResolution); the atlas width is the physical page texture's.
 struct VsmClipmapInfo
 {
     float worldOriginX;
@@ -102,16 +105,11 @@ struct VsmClipmapInfo
     uint pageOffsetX;
     uint pageOffsetY;
     uint pageTableLayer;
-    uint shadowCameraBufferIndex;
     uint clipLevel;
     uint flags;
     int clearOffsetX;
     int clearOffsetY;
     float directionalLodBias;
-    uint virtualResolution;
-    uint pageTableResolution;
-    uint physicalAtlasPagesWide;
-    uint physicalAtlasPagesHigh;
     int unwrappedPageOffsetX;
     int unwrappedPageOffsetY;
     float depthNear;
@@ -127,6 +125,11 @@ struct VsmMainCameraInfo
     // before this frame writes that depth, so these are the previous frame's.
     row_major matrix markDepthViewInverse;
     row_major matrix markDepthProjectionInverse;
+    // For receivers: the view, the jittered view-projection, and the previous frame's view and jittered projection.
+    row_major matrix view;
+    row_major matrix viewProjection;
+    row_major matrix prevView;
+    row_major matrix prevJitteredProjection;
 };
 
 // Page marking reconstructs receivers from the primary linear depth, which still
@@ -141,30 +144,50 @@ VsmMainCameraInfo VsmMarkDepthCamera(VsmMainCameraInfo camera)
     return result;
 }
 
-struct VsmCompactShadowCameraInfo
+// Vsm::Frame (VsmFrameInfo in VSM/VsmLayout.h): the frame as the VSM sees it, a constant buffer the setup pass uploads.
+struct VsmFrameInfo
+{
+    uint frameIndex;
+    uint directionalClipmapCount;
+    uint virtualResolution;
+    uint pageTableResolution;
+    uint physicalAtlasPagesWide;
+    uint physicalAtlasPagesHigh;
+    uint maxPhysicalPages;
+    uint maxAllocationRequests;
+    float directionalLodBias;
+    uint renderWidth;  // the primary view's render size
+    uint renderHeight;
+    float primaryZNear;
+    // The receiver's settings (VSM/VsmSettings.h): SMRT, then the adaptive receiver trace.
+    uint smrtRayCount;
+    uint smrtSamplesPerRay;
+    float smrtMaxRayAngleFromLightDegrees;
+    float smrtMaxLateralTexels;
+    float smrtMaxTraceDistanceWorld;
+    float smrtRayLengthScale;
+    uint receiverTraceEnabled;
+    uint receiverTraceSampleCount;
+    float receiverTraceMaxDistanceWorld;
+    float receiverTraceUncertaintyScale;
+    float receiverTraceDepthSafetyScale;
+    uint pad0;
+    VsmMainCameraInfo primary;
+};
+
+// Read it as: ConstantBuffer<VsmFrameInfo> vsmFrame = VsmFrameBuffer();
+#define VsmFrameBuffer() ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::Frame)]
+
+// Vsm::SliceCameras, one per page table slice (VsmMaxSliceCount): the camera that renders the slice, which the setup pass
+// uploads from the host's views. Both slices of a local face hold that face's camera; an unused slice is all zero. The
+// projection is unjittered.
+struct VsmSliceCamera
 {
     row_major matrix view;
     row_major matrix projection;
     row_major matrix viewProjection;
     uint isOrtho;
     uint3 pad;
-};
-
-struct VsmMarkClipmapData
-{
-    float texelWorldSize;
-    uint pageOffsetX;
-    uint pageOffsetY;
-    uint pageTableLayer;
-    uint flags;
-    uint virtualResolution;
-    uint pageTableResolution;
-    uint physicalAtlasPagesWide;
-    uint physicalAtlasPagesHigh;
-    float directionalLodBias;
-    int unwrappedPageOffsetX;
-    int unwrappedPageOffsetY;
-    row_major matrix shadowViewProjection;
 };
 
 struct VsmMarkTileWorkItem
@@ -175,27 +198,9 @@ struct VsmMarkTileWorkItem
     uint maxDepthBits;
 };
 
-struct VsmRuntimeState
-{
-    uint clipmapCount;
-    uint supportedClipmapCount;
-    uint virtualResolution;
-    uint pageTableResolution;
-    uint physicalAtlasPagesWide;
-    uint physicalAtlasPagesHigh;
-    uint maxPhysicalPages;
-    uint maxAllocationRequests;
-    float directionalLodBias;
-};
-
-bool VsmCompactCameraIsOrtho(VsmCompactShadowCameraInfo cameraInfo)
+bool VsmSliceCameraIsOrtho(VsmSliceCamera cameraInfo)
 {
     return cameraInfo.isOrtho != 0u;
-}
-
-bool VsmMarkClipmapIsValid(VsmMarkClipmapData clipmapData)
-{
-    return (clipmapData.flags & kVsmClipmapValidFlag) != 0u;
 }
 
 struct VsmStats
@@ -258,9 +263,9 @@ struct VsmStats
     // Raster work dropped this frame (a cluster or voxel page that failed to load): no empty completion this frame.
     uint rasterWorkDroppedCount;
     // Admitted pages that every caster reaching them left without depth, completed as empty
-    // (CLodVirtualShadowStampRenderedPageGenerationsCSMain).
+    // (VsmStampRenderedPageGenerationsCSMain).
     uint emptyAdmittedCompletedCount;
-    // Upgrade pages waiting out CLOD_VIRTUAL_SHADOW_ADMIT_UPGRADE_COOLDOWN_FRAMES; still pending.
+    // Upgrade pages waiting out VSM_ADMIT_UPGRADE_COOLDOWN_FRAMES; still pending.
     uint upgradeCooldownDeferredPageCount;
     uint setupWrappedClearedPageTableEntries[kVsmClipmapCount];
     uint setupStaleDirtyClearedPageTableEntries[kVsmClipmapCount];
@@ -307,6 +312,16 @@ struct VsmStats
     uint receiverFlipPageChangedByClip[kVsmClipmapCount];
     // Screen-centre probe: current/previous packed outcome and physical page.
     uint receiverProbe[4];
+    float effectiveDirectionalLodBias;
+};
+
+// Vsm::PhysicalPageInfo, one per physical page. meta: owner virtual address, last touched frame, flags, owner slice. view:
+// for a directional page, the slice camera's view translation (xyz) and the absolute page tag (w, as float bits) its texels
+// were rendered with.
+struct VsmPhysicalPageInfo
+{
+    uint4 meta;
+    float4 view;
 };
 
 struct VsmBlockMeta
@@ -318,53 +333,31 @@ struct VsmBlockMeta
     uint packedPhysicalPageIndices[kVsmBlockPackedPhysicalPageIndexCount];
 };
 
+// The setup pass fills a slice's row whole, or leaves it zero.
 bool VsmClipmapIsValid(VsmClipmapInfo clipmapInfo)
 {
-    return (clipmapInfo.flags & kVsmClipmapValidFlag) != 0u &&
-        clipmapInfo.shadowCameraBufferIndex != kInvalidShadowCameraIndex;
+    return (clipmapInfo.flags & kVsmClipmapValidFlag) != 0u;
 }
 
-// The view row of a camera buffer index: Valid in flags, and the first slice that camera renders in pageTableLayer
-// (VirtualShadowMapSetupPass writes them). A local face's mips 1-7 render into the slice after that one.
-uint VsmViewRowIndex(uint viewID)
-{
-    return kVsmViewRowBase + viewID;
-}
-
-uint VsmSliceFromViewRow(uint flags, uint pageTableLayer)
-{
-    return (flags & kVsmClipmapValidFlag) != 0u && pageTableLayer < kVsmMaxSliceCount
-        ? pageTableLayer
-        : kVsmInvalidSlice;
-}
-
-// The slice viewID renders (its first, for a local face), or kVsmInvalidSlice when it renders none.
-uint VsmFindClipmapIndexForView(uint viewID, StructuredBuffer<VsmClipmapInfo> clipmapInfos)
+// The first slice viewID renders (a local face renders that one and the next), or kVsmInvalidSlice when it renders none.
+// viewSlices is Vsm::ViewSlices (VsmViewSlicesBuffer()).
+uint VsmFindClipmapIndexForView(uint viewID, StructuredBuffer<uint> viewSlices)
 {
     if (viewID >= kVsmMaxViewRowCount)
     {
         return kVsmInvalidSlice;
     }
-    const uint row = VsmViewRowIndex(viewID);
-    return VsmSliceFromViewRow(clipmapInfos[row].flags, clipmapInfos[row].pageTableLayer);
-}
-
-uint VsmFindClipmapIndexForView(uint viewID, RWStructuredBuffer<VsmClipmapInfo> clipmapInfos)
-{
-    if (viewID >= kVsmMaxViewRowCount)
-    {
-        return kVsmInvalidSlice;
-    }
-    const uint row = VsmViewRowIndex(viewID);
-    return VsmSliceFromViewRow(clipmapInfos[row].flags, clipmapInfos[row].pageTableLayer);
+    const uint slice = viewSlices[viewID];
+    return slice < kVsmMaxSliceCount ? slice : kVsmInvalidSlice;
 }
 
 bool VsmTryGetClipmapInfoForView(
     uint viewID,
+    StructuredBuffer<uint> viewSlices,
     StructuredBuffer<VsmClipmapInfo> clipmapInfos,
     out VsmClipmapInfo clipmapInfo)
 {
-    const uint clipmapIndex = VsmFindClipmapIndexForView(viewID, clipmapInfos);
+    const uint clipmapIndex = VsmFindClipmapIndexForView(viewID, viewSlices);
     if (clipmapIndex >= kVsmMaxSliceCount)
     {
         clipmapInfo = (VsmClipmapInfo)0;
@@ -372,6 +365,14 @@ bool VsmTryGetClipmapInfoForView(
     }
     clipmapInfo = clipmapInfos[clipmapIndex];
     return true;
+}
+
+// Whether viewID renders slice, whose row is info: a local face's second slice (clipLevel 1) belongs to the view of
+// the slice before it.
+bool VsmViewRendersSlice(uint viewID, uint slice, VsmClipmapInfo info, StructuredBuffer<uint> viewSlices)
+{
+    const uint firstSlice = (info.flags & kVsmClipmapLocalFlag) != 0u ? slice - info.clipLevel : slice;
+    return VsmFindClipmapIndexForView(viewID, viewSlices) == firstSlice;
 }
 
 bool VsmPageEntryCanRaster(uint pageEntry)
@@ -453,12 +454,7 @@ uint2 VsmVirtualPageCoordsFromUv(float2 shadowUv, uint pageTableResolution)
 
 uint2 VsmVirtualPageCoordsFromUv(float2 shadowUv, VsmClipmapInfo clipmapInfo)
 {
-    return VsmVirtualPageCoordsFromUv(shadowUv, clipmapInfo.pageTableResolution);
-}
-
-uint2 VsmVirtualPageCoordsFromUv(float2 shadowUv, VsmMarkClipmapData clipmapData)
-{
-    return VsmVirtualPageCoordsFromUv(shadowUv, clipmapData.pageTableResolution);
+    return VsmVirtualPageCoordsFromUv(shadowUv, kVsmMaxPageTableResolution);
 }
 
 bool VsmClipmapUsesDynamicSkinnedCasters(VsmClipmapInfo clipmapInfo)
@@ -659,17 +655,8 @@ uint2 VsmWrappedPageCoords(
     VsmClipmapInfo clipmapInfo)
 {
     return uint2(
-        VsmWrapPageCoord(virtualPageCoords.x, clipmapInfo.pageOffsetX, clipmapInfo.pageTableResolution),
-        VsmWrapPageCoord(virtualPageCoords.y, clipmapInfo.pageOffsetY, clipmapInfo.pageTableResolution));
-}
-
-uint2 VsmWrappedPageCoords(
-    uint2 virtualPageCoords,
-    VsmMarkClipmapData clipmapData)
-{
-    return uint2(
-        VsmWrapPageCoord(virtualPageCoords.x, clipmapData.pageOffsetX, clipmapData.pageTableResolution),
-        VsmWrapPageCoord(virtualPageCoords.y, clipmapData.pageOffsetY, clipmapData.pageTableResolution));
+        VsmWrapPageCoord(virtualPageCoords.x, clipmapInfo.pageOffsetX, kVsmMaxPageTableResolution),
+        VsmWrapPageCoord(virtualPageCoords.y, clipmapInfo.pageOffsetY, kVsmMaxPageTableResolution));
 }
 
 uint2 VsmVirtualTexelCoordsFromUv(float2 shadowUv, uint virtualResolution)
@@ -682,18 +669,13 @@ uint2 VsmVirtualTexelCoordsFromUv(float2 shadowUv, uint virtualResolution)
 
 uint2 VsmVirtualTexelCoordsFromUv(float2 shadowUv, VsmClipmapInfo clipmapInfo)
 {
-    return VsmVirtualTexelCoordsFromUv(shadowUv, clipmapInfo.virtualResolution);
-}
-
-uint2 VsmVirtualTexelCoordsFromUv(float2 shadowUv, VsmMarkClipmapData clipmapData)
-{
-    return VsmVirtualTexelCoordsFromUv(shadowUv, clipmapData.virtualResolution);
+    return VsmVirtualTexelCoordsFromUv(shadowUv, kVsmFixedVirtualResolution);
 }
 
 uint2 VsmVirtualPageCoordsFromPixel(uint2 pixel, VsmClipmapInfo clipmapInfo)
 {
-    const uint clampedResolution = max(clipmapInfo.virtualResolution, 1u);
-    const uint clampedPageTableResolution = max(clipmapInfo.pageTableResolution, 1u);
+    const uint clampedResolution = kVsmFixedVirtualResolution;
+    const uint clampedPageTableResolution = kVsmMaxPageTableResolution;
     const uint2 clampedPixel = min(pixel, clampedResolution - 1u);
     return min(
         clampedPixel / kVsmPhysicalPageSize,
@@ -891,14 +873,19 @@ uint2 VsmPhysicalAtlasPixel(uint physicalPageIndex, uint2 virtualTexelCoords, ui
         atlasPageY * kVsmPhysicalPageSize + (virtualTexelCoords.y % kVsmPhysicalPageSize));
 }
 
-uint2 VsmPhysicalAtlasPixel(uint physicalPageIndex, uint2 virtualTexelCoords, VsmClipmapInfo clipmapInfo)
+// The atlas is kVsmPhysicalPageSize texels per page: its width in pages is the physical page texture's width over that.
+uint2 VsmPhysicalAtlasPixel(uint physicalPageIndex, uint2 virtualTexelCoords, RWTexture2D<uint> physicalPages)
 {
-    return VsmPhysicalAtlasPixel(physicalPageIndex, virtualTexelCoords, clipmapInfo.physicalAtlasPagesWide);
+    uint width, height;
+    physicalPages.GetDimensions(width, height);
+    return VsmPhysicalAtlasPixel(physicalPageIndex, virtualTexelCoords, width / kVsmPhysicalPageSize);
 }
 
-uint2 VsmPhysicalAtlasPixel(uint physicalPageIndex, uint2 virtualTexelCoords, VsmMarkClipmapData clipmapData)
+uint2 VsmPhysicalAtlasPixel(uint physicalPageIndex, uint2 virtualTexelCoords, Texture2D<uint> physicalPages)
 {
-    return VsmPhysicalAtlasPixel(physicalPageIndex, virtualTexelCoords, clipmapData.physicalAtlasPagesWide);
+    uint width, height;
+    physicalPages.GetDimensions(width, height);
+    return VsmPhysicalAtlasPixel(physicalPageIndex, virtualTexelCoords, width / kVsmPhysicalPageSize);
 }
 
 float VsmContinuousClipmapLevel(

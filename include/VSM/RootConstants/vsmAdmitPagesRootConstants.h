@@ -1,0 +1,21 @@
+#ifndef VSM_ADMIT_PAGES_ROOT_CONSTANTS_H
+#define VSM_ADMIT_PAGES_ROOT_CONSTANTS_H
+
+#define VSM_ADMIT_PAGE_TABLE_DESCRIPTOR_INDEX UintRootConstant0
+#define VSM_ADMIT_DIRTY_FLAGS_DESCRIPTOR_INDEX UintRootConstant1
+#define VSM_ADMIT_STATS_DESCRIPTOR_INDEX UintRootConstant2
+#define VSM_ADMIT_PAGE_TABLE_RESOLUTION UintRootConstant3
+#define VSM_ADMIT_CLIPMAP_INDEX UintRootConstant4
+#define VSM_ADMIT_NORMAL_BUDGET UintRootConstant5
+#define VSM_ADMIT_UPGRADE_BUDGET UintRootConstant6
+#define VSM_ADMIT_UPGRADE_PHASE UintRootConstant7
+#define VSM_ADMIT_UPGRADE_INPUTS_DESCRIPTOR_INDEX UintRootConstant8
+#define VSM_ADMIT_UPGRADE_INPUT_COUNT_DESCRIPTOR_INDEX UintRootConstant9
+#define VSM_ADMIT_PAGE_METADATA_DESCRIPTOR_INDEX UintRootConstant10
+#define VSM_ADMIT_APPLY_UPGRADES_ONLY UintRootConstant11
+#define VSM_ADMIT_CLIPMAP_INFO_DESCRIPTOR_INDEX UintRootConstant12
+#define VSM_ADMIT_SHADOW_CAMERAS_DESCRIPTOR_INDEX UintRootConstant13
+// Frames since a page was last rendered before an upgrade may render it again (0: no wait).
+#define VSM_ADMIT_UPGRADE_COOLDOWN_FRAMES UintRootConstant14
+
+#endif

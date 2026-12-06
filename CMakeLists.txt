@@ -39,29 +39,33 @@ add_library(VsmCore STATIC
     include/VSM/VsmBuildOptions.h
     include/VSM/VsmManifest.h
     include/VSM/VsmExtension.h
-    include/VSM/RootConstants/clodVirtualShadowAdmitPagesRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowAllocateRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowApplyUpgradesRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowBuildActiveBlocksRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowBuildMarkTilesRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowBuildPageListsRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowClearDirtyBitsRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowClearRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowComposeRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowDeduplicatePredictedPagesRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowDirtyHierarchyRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowExpandPredictedPagesRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowFreeWrappedRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowGatherStatsRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowInvalidateRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowMarkBlocksRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowMarkRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowResolveMarkedBlocksRootConstants.h
-    include/VSM/RootConstants/clodVirtualShadowSetupRootConstants.h
+    include/VSM/VsmSettings.h
+    include/VSM/VsmReceiver.h
+    include/VSM/VsmDebugViews.h
+    include/VSM/RootConstants/vsmAdmitPagesRootConstants.h
+    include/VSM/RootConstants/vsmAllocateRootConstants.h
+    include/VSM/RootConstants/vsmApplyUpgradesRootConstants.h
+    include/VSM/RootConstants/vsmBuildActiveBlocksRootConstants.h
+    include/VSM/RootConstants/vsmBuildMarkTilesRootConstants.h
+    include/VSM/RootConstants/vsmBuildPageListsRootConstants.h
+    include/VSM/RootConstants/vsmClearDirtyBitsRootConstants.h
+    include/VSM/RootConstants/vsmClearRootConstants.h
+    include/VSM/RootConstants/vsmComposeRootConstants.h
+    include/VSM/RootConstants/vsmDeduplicatePredictedPagesRootConstants.h
+    include/VSM/RootConstants/vsmDirtyHierarchyRootConstants.h
+    include/VSM/RootConstants/vsmExpandPredictedPagesRootConstants.h
+    include/VSM/RootConstants/vsmFreeWrappedRootConstants.h
+    include/VSM/RootConstants/vsmGatherStatsRootConstants.h
+    include/VSM/RootConstants/vsmInvalidateRootConstants.h
+    include/VSM/RootConstants/vsmMarkBlocksRootConstants.h
+    include/VSM/RootConstants/vsmResolveMarkedBlocksRootConstants.h
+    include/VSM/RootConstants/vsmSetupRootConstants.h
     include/VSM/RootConstants/vsmBuildDispatchArgsRootConstants.h
     include/VSM/RootConstants/vsmClearUintBufferRootConstants.h
     src/VsmWriter.cpp
     src/VsmServices.cpp
+    src/VsmSettings.cpp
+    src/VsmReceiver.cpp
     src/VsmAtlas.cpp
     src/VsmManifest.cpp
     src/VsmExtension.cpp
@@ -132,28 +136,28 @@ set(VSM_SHADER_FILES
     "${VSM_SHADER_SOURCE_DIR}/vsmDepth.hlsli"
     "${VSM_SHADER_SOURCE_DIR}/vsmPageManagement.hlsl"
     "${VSM_SHADER_SOURCE_DIR}/vsmPageManagement.hlsli"
+    "${VSM_SHADER_SOURCE_DIR}/vsmReceiver.v1.hlsli"
     "${VSM_SHADER_SOURCE_DIR}/vsmWave.hlsli"
     "${VSM_SHADER_SOURCE_DIR}/vsmWriter.v1.hlsli")
 set(VSM_SHADER_ROOT_CONSTANT_HEADERS
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowAdmitPagesRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowAllocateRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowApplyUpgradesRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowBuildActiveBlocksRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowBuildMarkTilesRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowBuildPageListsRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowClearDirtyBitsRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowClearRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowComposeRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowDeduplicatePredictedPagesRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowDirtyHierarchyRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowExpandPredictedPagesRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowFreeWrappedRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowGatherStatsRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowInvalidateRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowMarkBlocksRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowMarkRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowResolveMarkedBlocksRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/clodVirtualShadowSetupRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmAdmitPagesRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmAllocateRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmApplyUpgradesRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmBuildActiveBlocksRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmBuildMarkTilesRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmBuildPageListsRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmClearDirtyBitsRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmClearRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmComposeRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmDeduplicatePredictedPagesRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmDirtyHierarchyRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmExpandPredictedPagesRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmFreeWrappedRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmGatherStatsRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmInvalidateRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmMarkBlocksRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmResolveMarkedBlocksRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmSetupRootConstants.h"
     "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmBuildDispatchArgsRootConstants.h"
     "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmClearUintBufferRootConstants.h")
 set(VSM_SHADER_ORG_MODULE_FILES

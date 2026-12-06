@@ -8,7 +8,7 @@
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 
-#include <VSM/RootConstants/clodVirtualShadowFreeWrappedRootConstants.h>
+#include <VSM/RootConstants/vsmFreeWrappedRootConstants.h>
 
 namespace vsm {
 
@@ -30,7 +30,7 @@ VirtualShadowMapFreeWrappedPagesBindings VirtualShadowMapFreeWrappedPagesPass::D
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
-                L"CLodVirtualShadowFreeWrappedPagesCSMain", "CLod.VirtualShadow.FreeWrappedPages.PSO")),
+                L"VsmFreeWrappedPagesCSMain", "CLod.VirtualShadow.FreeWrappedPages.PSO")),
         builder.UnorderedAccess(m_pageTableTexture, {static_cast<uint32_t>(org::UAVViewType::Texture2DArrayFull)}), builder.UnorderedAccess(m_pageMetadataBuffer),
         builder.ShaderResource(m_clipmapInfoBuffer), builder.UnorderedAccess(m_statsBuffer)};
 }
@@ -48,15 +48,15 @@ void VirtualShadowMapFreeWrappedPagesPass::ShutdownPass() {}
 void VirtualShadowMapFreeWrappedPagesPass::Record(const VirtualShadowMapFreeWrappedPagesBindings& bindings,
     const VirtualShadowMapFreeWrappedPagesFrame& frame, org::PassRecordContext& recording) {
     org::modules::record::MiscConstants constants{};
-    constants[CLOD_VIRTUAL_SHADOW_FREE_WRAPPED_PAGE_TABLE_DESCRIPTOR_INDEX] = recording.Index(bindings.pageTable);
-    constants[CLOD_VIRTUAL_SHADOW_FREE_WRAPPED_PAGE_METADATA_DESCRIPTOR_INDEX] = recording.Index(bindings.pageMetadata);
-    constants[CLOD_VIRTUAL_SHADOW_FREE_WRAPPED_CLIPMAP_INFO_DESCRIPTOR_INDEX] = recording.Index(bindings.clipmapInfo);
-    constants[CLOD_VIRTUAL_SHADOW_FREE_WRAPPED_STATS_DESCRIPTOR_INDEX] = recording.Index(bindings.stats);
-    constants[CLOD_VIRTUAL_SHADOW_FREE_WRAPPED_PAGE_TABLE_RESOLUTION] = frame.pageTableResolution;
-    constants[CLOD_VIRTUAL_SHADOW_FREE_WRAPPED_CLIPMAP_COUNT] = CLodVirtualShadowMaxSupportedClipmapCount;
-    constants[CLOD_VIRTUAL_SHADOW_FREE_WRAPPED_PHYSICAL_PAGE_COUNT] = frame.maxPhysicalPages;
+    constants[VSM_FREE_WRAPPED_PAGE_TABLE_DESCRIPTOR_INDEX] = recording.Index(bindings.pageTable);
+    constants[VSM_FREE_WRAPPED_PAGE_METADATA_DESCRIPTOR_INDEX] = recording.Index(bindings.pageMetadata);
+    constants[VSM_FREE_WRAPPED_CLIPMAP_INFO_DESCRIPTOR_INDEX] = recording.Index(bindings.clipmapInfo);
+    constants[VSM_FREE_WRAPPED_STATS_DESCRIPTOR_INDEX] = recording.Index(bindings.stats);
+    constants[VSM_FREE_WRAPPED_PAGE_TABLE_RESOLUTION] = frame.pageTableResolution;
+    constants[VSM_FREE_WRAPPED_CLIPMAP_COUNT] = VsmMaxSupportedClipmapCount;
+    constants[VSM_FREE_WRAPPED_PHYSICAL_PAGE_COUNT] = frame.maxPhysicalPages;
     const uint32_t groups = (frame.pageTableResolution + 7u) / 8u;
-    org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, groups, groups, CLodVirtualShadowMaxSupportedClipmapCount);
+    org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, groups, groups, VsmMaxSupportedClipmapCount);
 }
 
 } // namespace vsm

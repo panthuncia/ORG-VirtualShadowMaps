@@ -9,7 +9,7 @@
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 
-#include <VSM/RootConstants/clodVirtualShadowDeduplicatePredictedPagesRootConstants.h>
+#include <VSM/RootConstants/vsmDeduplicatePredictedPagesRootConstants.h>
 #include "Render/ShaderAPI.h"
 
 namespace vsm {
@@ -43,11 +43,11 @@ VirtualShadowMapDeduplicatePredictedPagesPass::VirtualShadowMapDeduplicatePredic
 VirtualShadowMapDeduplicatePredictedPagesBindings VirtualShadowMapDeduplicatePredictedPagesPass::Declare(org::PassBuilder& declaration)
 {
     declaration.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    declaration.ConstantBuffer(VsmIn::View::FrameConstants);
+    declaration.ConstantBuffer(Vsm::Frame);
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
-                L"CLodVirtualShadowClearPredictedPageDedupStateCSMain", "CLod.VirtualShadow.ClearPredictedPageDedupState.PSO")),
+                L"VsmClearPredictedPageDedupStateCSMain", "CLod.VirtualShadow.ClearPredictedPageDedupState.PSO")),
         m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
-                L"CLodVirtualShadowDeduplicatePredictedPagesCSMain", "CLod.VirtualShadow.DeduplicatePredictedPages.PSO")),
+                L"VsmDeduplicatePredictedPagesCSMain", "CLod.VirtualShadow.DeduplicatePredictedPages.PSO")),
         declaration.ShaderResource(m_predictiveRawPagesBuffer),
         declaration.ShaderResource(m_predictiveRawPageCountBuffer),
         declaration.UnorderedAccess(m_predictedScratchBitsetBuffer),
@@ -61,19 +61,19 @@ VirtualShadowMapDeduplicatePredictedPagesBindings VirtualShadowMapDeduplicatePre
 void VirtualShadowMapDeduplicatePredictedPagesPass::Record(const VirtualShadowMapDeduplicatePredictedPagesBindings& bindings,
     org::PassRecordContext& recording) {
     org::modules::record::MiscConstants c{};
-    c[CLOD_VIRTUAL_SHADOW_DEDUPLICATE_RAW_PAGES_DESCRIPTOR_INDEX] = recording.Index(bindings.rawPages);
-    c[CLOD_VIRTUAL_SHADOW_DEDUPLICATE_RAW_PAGE_COUNT_DESCRIPTOR_INDEX] = recording.Index(bindings.rawCount);
-    c[CLOD_VIRTUAL_SHADOW_DEDUPLICATE_SCRATCH_BITSET_DESCRIPTOR_INDEX] = recording.Index(bindings.scratch);
-    c[CLOD_VIRTUAL_SHADOW_DEDUPLICATE_OUTPUT_PAGES_DESCRIPTOR_INDEX] = recording.Index(bindings.pages);
-    c[CLOD_VIRTUAL_SHADOW_DEDUPLICATE_OUTPUT_PAGE_COUNT_DESCRIPTOR_INDEX] = recording.Index(bindings.pageCount);
-    c[CLOD_VIRTUAL_SHADOW_DEDUPLICATE_STATS_DESCRIPTOR_INDEX] = recording.Index(bindings.stats);
-    c[CLOD_VIRTUAL_SHADOW_DEDUPLICATE_PAGE_TABLE_DESCRIPTOR_INDEX] = recording.Index(bindings.pageTable);
-    c[CLOD_VIRTUAL_SHADOW_DEDUPLICATE_PAGE_METADATA_DESCRIPTOR_INDEX] = recording.Index(bindings.pageMetadata);
-    c[CLOD_VIRTUAL_SHADOW_DEDUPLICATE_DIRTY_FLAGS_DESCRIPTOR_INDEX] = recording.Index(bindings.dirtyFlags);
-    c[CLOD_VIRTUAL_SHADOW_DEDUPLICATE_PHYSICAL_PAGE_COUNT] = bindings.physicalPageCount;
-    org::modules::record::DispatchCompute(recording, bindings.clearStatePipeline, c, (CLodVirtualShadowFallbackDependencyHashCapacity + 63u) / 64u);
+    c[VSM_DEDUPLICATE_RAW_PAGES_DESCRIPTOR_INDEX] = recording.Index(bindings.rawPages);
+    c[VSM_DEDUPLICATE_RAW_PAGE_COUNT_DESCRIPTOR_INDEX] = recording.Index(bindings.rawCount);
+    c[VSM_DEDUPLICATE_SCRATCH_BITSET_DESCRIPTOR_INDEX] = recording.Index(bindings.scratch);
+    c[VSM_DEDUPLICATE_OUTPUT_PAGES_DESCRIPTOR_INDEX] = recording.Index(bindings.pages);
+    c[VSM_DEDUPLICATE_OUTPUT_PAGE_COUNT_DESCRIPTOR_INDEX] = recording.Index(bindings.pageCount);
+    c[VSM_DEDUPLICATE_STATS_DESCRIPTOR_INDEX] = recording.Index(bindings.stats);
+    c[VSM_DEDUPLICATE_PAGE_TABLE_DESCRIPTOR_INDEX] = recording.Index(bindings.pageTable);
+    c[VSM_DEDUPLICATE_PAGE_METADATA_DESCRIPTOR_INDEX] = recording.Index(bindings.pageMetadata);
+    c[VSM_DEDUPLICATE_DIRTY_FLAGS_DESCRIPTOR_INDEX] = recording.Index(bindings.dirtyFlags);
+    c[VSM_DEDUPLICATE_PHYSICAL_PAGE_COUNT] = bindings.physicalPageCount;
+    org::modules::record::DispatchCompute(recording, bindings.clearStatePipeline, c, (VsmFallbackDependencyHashCapacity + 63u) / 64u);
     recording.UavBarrier();
-    org::modules::record::DispatchCompute(recording, bindings.deduplicatePipeline, c, (CLodVirtualShadowPredictiveRawPageCapacity + 63u) / 64u);
+    org::modules::record::DispatchCompute(recording, bindings.deduplicatePipeline, c, (VsmPredictiveRawPageCapacity + 63u) / 64u);
     recording.UavBarrier();
 }
 

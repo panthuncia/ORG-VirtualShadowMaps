@@ -9,7 +9,7 @@
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 
-#include <VSM/RootConstants/clodVirtualShadowClearRootConstants.h>
+#include <VSM/RootConstants/vsmClearRootConstants.h>
 
 namespace vsm {
 
@@ -21,7 +21,6 @@ VirtualShadowMapClearPagesPass::VirtualShadowMapClearPagesPass(
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
     std::shared_ptr<org::Buffer> pageMetadataBuffer,
     std::shared_ptr<org::Buffer> clipmapInfoBuffer,
-    std::shared_ptr<org::Buffer> pageViewInfoBuffer,
     std::shared_ptr<org::Buffer> statsBuffer)
     : m_services(services)
     , m_staticPagesTexture(std::move(staticPagesTexture))
@@ -30,7 +29,6 @@ VirtualShadowMapClearPagesPass::VirtualShadowMapClearPagesPass(
     , m_pageTableTexture(std::move(pageTableTexture))
     , m_pageMetadataBuffer(std::move(pageMetadataBuffer))
     , m_clipmapInfoBuffer(std::move(clipmapInfoBuffer))
-    , m_pageViewInfoBuffer(std::move(pageViewInfoBuffer))
     , m_statsBuffer(std::move(statsBuffer))
 {
 }
@@ -38,16 +36,16 @@ VirtualShadowMapClearPagesPass::VirtualShadowMapClearPagesPass(
 VirtualShadowMapClearPagesBindings VirtualShadowMapClearPagesPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    builder.ShaderResource(VsmIn::View::Cameras);
-    builder.ConstantBuffer(VsmIn::View::FrameConstants);
+    builder.ShaderResource(Vsm::SliceCameras);
+    builder.ConstantBuffer(Vsm::Frame);
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
-                L"CLodVirtualShadowClearPhysicalPagesCSMain", "CLod.VirtualShadow.ClearPhysicalPages.PSO",
+                L"VsmClearPhysicalPagesCSMain", "CLod.VirtualShadow.ClearPhysicalPages.PSO",
                 {{L"CLOD_VSM_TWO_LAYER_CLEAR_VERSION", L"2"}})),
         builder.UnorderedAccess(m_staticPagesTexture), builder.UnorderedAccess(m_dynamicPagesTexture),
         builder.UnorderedAccess(m_dirtyPageFlagsBuffer), builder.UnorderedAccess(m_pageTableTexture, {static_cast<uint32_t>(org::UAVViewType::Texture2DArrayFull)}),
         builder.UnorderedAccess(m_pageMetadataBuffer), builder.ShaderResource(m_clipmapInfoBuffer),
-        builder.UnorderedAccess(m_pageViewInfoBuffer), builder.UnorderedAccess(m_statsBuffer),
-        m_services.TryGetBool(CLodDirectionalVirtualShadowDynamicContentFilterSettingName).value()};
+        builder.UnorderedAccess(m_statsBuffer),
+        m_services.TryGetBool(VsmDirectionalDynamicContentFilterSettingName).value()};
 }
 
 void VirtualShadowMapClearPagesPass::Initialize()
@@ -68,18 +66,17 @@ void VirtualShadowMapClearPagesPass::ShutdownPass()
 void VirtualShadowMapClearPagesPass::Record(const VirtualShadowMapClearPagesBindings& bindings,
     const VirtualShadowMapClearPagesFrame& frame, org::PassRecordContext& recording) {
     org::modules::record::MiscConstants constants{};
-    constants[CLOD_VIRTUAL_SHADOW_CLEAR_STATIC_PAGES_DESCRIPTOR_INDEX] = recording.Index(bindings.staticPages);
-    constants[CLOD_VIRTUAL_SHADOW_CLEAR_DYNAMIC_PAGES_DESCRIPTOR_INDEX] = recording.Index(bindings.dynamicPages);
-    constants[CLOD_VIRTUAL_SHADOW_CLEAR_DIRTY_FLAGS_DESCRIPTOR_INDEX] = recording.Index(bindings.dirtyFlags);
-    constants[CLOD_VIRTUAL_SHADOW_CLEAR_PAGE_TABLE_DESCRIPTOR_INDEX] = recording.Index(bindings.pageTable);
-    constants[CLOD_VIRTUAL_SHADOW_CLEAR_PAGE_METADATA_DESCRIPTOR_INDEX] = recording.Index(bindings.pageMetadata);
-    constants[CLOD_VIRTUAL_SHADOW_CLEAR_PAGE_TABLE_RESOLUTION] = frame.pageTableResolution;
-    constants[CLOD_VIRTUAL_SHADOW_CLEAR_PHYSICAL_PAGE_COUNT] = frame.maxPhysicalPages;
-    constants[CLOD_VIRTUAL_SHADOW_CLEAR_PHYSICAL_ATLAS_PAGES_WIDE] = frame.physicalAtlasPagesWide;
-    constants[CLOD_VIRTUAL_SHADOW_CLEAR_STATS_DESCRIPTOR_INDEX] = recording.Index(bindings.stats);
-    constants[CLOD_VIRTUAL_SHADOW_CLEAR_CLIPMAP_INFO_DESCRIPTOR_INDEX] = recording.Index(bindings.clipmapInfo);
-    constants[CLOD_VIRTUAL_SHADOW_CLEAR_PAGE_VIEW_INFO_DESCRIPTOR_INDEX] = recording.Index(bindings.pageViewInfo);
-    constants[CLOD_VIRTUAL_SHADOW_CLEAR_DYNAMIC_CONTENT_FILTER_ENABLED] = bindings.dynamicContentFilter ? 1u : 0u;
+    constants[VSM_CLEAR_STATIC_PAGES_DESCRIPTOR_INDEX] = recording.Index(bindings.staticPages);
+    constants[VSM_CLEAR_DYNAMIC_PAGES_DESCRIPTOR_INDEX] = recording.Index(bindings.dynamicPages);
+    constants[VSM_CLEAR_DIRTY_FLAGS_DESCRIPTOR_INDEX] = recording.Index(bindings.dirtyFlags);
+    constants[VSM_CLEAR_PAGE_TABLE_DESCRIPTOR_INDEX] = recording.Index(bindings.pageTable);
+    constants[VSM_CLEAR_PAGE_METADATA_DESCRIPTOR_INDEX] = recording.Index(bindings.pageMetadata);
+    constants[VSM_CLEAR_PAGE_TABLE_RESOLUTION] = frame.pageTableResolution;
+    constants[VSM_CLEAR_PHYSICAL_PAGE_COUNT] = frame.maxPhysicalPages;
+    constants[VSM_CLEAR_PHYSICAL_ATLAS_PAGES_WIDE] = frame.physicalAtlasPagesWide;
+    constants[VSM_CLEAR_STATS_DESCRIPTOR_INDEX] = recording.Index(bindings.stats);
+    constants[VSM_CLEAR_CLIPMAP_INFO_DESCRIPTOR_INDEX] = recording.Index(bindings.clipmapInfo);
+    constants[VSM_CLEAR_DYNAMIC_CONTENT_FILTER_ENABLED] = bindings.dynamicContentFilter ? 1u : 0u;
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, frame.maxPhysicalPages);
 }
 
