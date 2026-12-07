@@ -1,7 +1,7 @@
-#ifndef VSM_RECEIVER_V1_HLSLI
-#define VSM_RECEIVER_V1_HLSLI
+#ifndef VSM_RECEIVER_HLSLI
+#define VSM_RECEIVER_HLSLI
 
-// vsm.receiver.v1: what a pass that shades with the virtual shadow map calls. A receiver reads the VSM's published data
+// vsm.receiver: what a pass that shades with the virtual shadow map calls. A receiver reads the VSM's published data
 // (Vsm::Frame, Vsm::ClipmapInfo, Vsm::SliceCameras, Vsm::PageTable, Vsm::PhysicalPages, Vsm::PhysicalPageInfo) by its logical
 // names, which the host binds to its own (org::ModuleBindings); vsm::DeclareReceiverReads declares them for a pass.
 //
@@ -2077,4 +2077,4 @@ float3 VsmReceiverDebugColor(uint view, VsmReceiverDebugInfo debugInfo)
     }
 }
 
-#endif // VSM_RECEIVER_V1_HLSLI
+#endif // VSM_RECEIVER_HLSLI

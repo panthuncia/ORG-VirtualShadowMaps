@@ -4,7 +4,7 @@ Virtual shadow maps for [OpenRenderGraph](https://github.com/panthuncia/OpenRend
 
 The library owns the page tables, the physical page atlases, page management and invalidation, and the receiver lookup. It
 knows nothing of the geometry that draws into it: geometry systems are *writers* (`vsm::IWriter`, `include/VSM/VsmWriter.h`)
-that add their cull and raster passes at the VSM's anchors and write depth through the `vsm.writer.v1` shader contract.
+that add their cull and raster passes at the VSM's anchors and write depth through the `vsm.writer` shader contract.
 ClusterLOD (ORG-ClusterLOD) is one writer; others are hosts' own (grass, strand hair).
 
 ## Status
@@ -12,7 +12,7 @@ ClusterLOD (ORG-ClusterLOD) is one writer; others are hosts' own (grass, strand 
 The writer contract is here: `vsm::IWriter`, `vsm::WriterContext`, `vsm::WriterRegistry`, `vsm::InvalidationQueue`,
 `vsm::State` (resolution configuration and the sun's clipmap classification) and the anchors `vsm.prepare`,
 `vsm.raster.begin`, `vsm.raster.end` and `vsm.finalize`. So are the VSM's shaders (`shaders/`: page management and the
-`vsm.writer.v1` contract, `vsmWriter.v1.hlsli`; the `vsm.receiver.v1` lookup, `vsmReceiver.v1.hlsli`, with
+`vsm.writer` contract, `vsmWriter.hlsli`; the `vsm.receiver` lookup, `vsmReceiver.hlsli`, with
 `vsm::DeclareReceiverReads`, the receiver settings `VSM/VsmSettings.h` and the debug views `VSM/VsmDebugViews.h`) and the
 pass constant headers they share with the passes
 (`include/VSM/RootConstants/`), the page management passes (`src/PageManagement/`) and the graph extension that runs

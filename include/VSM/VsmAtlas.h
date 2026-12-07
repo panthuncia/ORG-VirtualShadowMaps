@@ -55,7 +55,7 @@ struct DirectionalAtlas {
 
 // What the atlas makes for the host's receivers.
 struct AtlasReceiverOptions {
-    // The host's receivers record telemetry (VSM_RECEIVER_TELEMETRY, vsmReceiver.v1.hlsli): make Vsm::ReceiverHistory.
+    // The host's receivers record telemetry (VSM_RECEIVER_TELEMETRY, vsmReceiver.hlsli): make Vsm::ReceiverHistory.
     bool telemetry = false;
     // The primary view's render size, which the history matches.
     uint32_t renderWidth = 0;

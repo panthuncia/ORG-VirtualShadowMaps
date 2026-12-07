@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string_view>
 
-// The debug views of a receiver's lookup: the kVsmDebugView* values of vsmReceiver.v1.hlsli (VsmReceiverDebugColor) and their
+// The debug views of a receiver's lookup: the kVsmDebugView* values of vsmReceiver.hlsli (VsmReceiverDebugColor) and their
 // names, for a host's output menu. A host maps its own output types to these.
 namespace vsm {
 

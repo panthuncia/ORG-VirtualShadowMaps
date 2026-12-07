@@ -1,7 +1,7 @@
 # Fails if the VSM module reaches into a host or a writer. Run as: cmake -DVSM_MODULE_ROOT=<Plugins/VirtualShadows> -P <this file>.
 #
 # The module (include/, src/, shaders/, tests/) may include OpenRenderGraph, ORGModuleServices, BasicRHI and its own headers.
-# It may not include a host's headers (BasicRenderer/...), a writer's (CLod/..., Hair/..., HairIntegration/...), or reach
+# It may not include a host's headers (BasicRenderer/...), a writer's (CLod/..., Hair/..., Integrations/...), or reach
 # out of its tree with "../", or name a BasicRenderer resource (a Builtin:: token outside a comment).
 #
 # VSM_PENDING_DIRS (optional, "|"- or ";"-separated) lists directories and files of VSM code still in a host's tree, waiting
@@ -35,7 +35,7 @@ foreach(_file IN LISTS _files)
             continue()
         endif()
         file(RELATIVE_PATH _rel "${VSM_MODULE_ROOT}" "${_file}")
-        if(_code MATCHES "#[ \t]*include[ \t]*[<\"](BasicRenderer/|basicrenderer/|CLod/|Hair/|HairIntegration/)")
+        if(_code MATCHES "#[ \t]*include[ \t]*[<\"](BasicRenderer/|basicrenderer/|CLod/|Hair/|Integrations/)")
             string(APPEND _violations "  ${_rel}:${_lineNumber}: includes a host or writer header: ${_line}\n")
         endif()
         if(_code MATCHES "#[ \t]*include[ \t]*[<\"]\.\./")
@@ -70,7 +70,7 @@ foreach(_file IN LISTS _pendingFiles)
     foreach(_line IN LISTS _lines)
         math(EXPR _lineNumber "${_lineNumber} + 1")
         string(REGEX REPLACE "//.*$" "" _code "${_line}")
-        if(_code MATCHES "#[ \t]*include[ \t]*[<\"](BasicRenderer/|basicrenderer/|CLod/|Hair/|HairIntegration/|VirtualGeometry/|Integrations/)")
+        if(_code MATCHES "#[ \t]*include[ \t]*[<\"](BasicRenderer/|basicrenderer/|CLod/|Hair/|VirtualGeometry/|Integrations/)")
             string(APPEND _violations "  ${_file}:${_lineNumber}: includes a host or writer header: ${_line}\n")
         endif()
         if(_code MATCHES "Builtin::")

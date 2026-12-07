@@ -2,7 +2,7 @@
 
 namespace org { class RenderPassBuilder; struct ModuleBindings; }
 
-// vsm.receiver.v1 on the C++ side: what a pass whose shaders call vsmReceiver.v1.hlsli declares.
+// vsm.receiver on the C++ side: what a pass whose shaders call vsmReceiver.hlsli declares.
 namespace vsm {
 
 struct ReceiverReads {

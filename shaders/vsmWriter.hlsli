@@ -1,7 +1,7 @@
-// The virtual shadow map library's shaders: vsm.writer.v1: how a writer draws a caster's depth into the pages.
+// The virtual shadow map library's shaders: vsm.writer: how a writer draws a caster's depth into the pages.
 // A writer includes this alone: it brings the page layout (vsmClipmap.hlsli) and the depth encoding (vsmDepth.hlsli).
-#ifndef VSM_WRITER_V1_HLSLI
-#define VSM_WRITER_V1_HLSLI
+#ifndef VSM_WRITER_HLSLI
+#define VSM_WRITER_HLSLI
 
 #include "VsmShaders/vsmClipmap.hlsli"
 #include "VsmShaders/vsmDepth.hlsli"

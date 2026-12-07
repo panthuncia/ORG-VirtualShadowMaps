@@ -118,7 +118,7 @@ endif()
 # The shaders are compiled at run time by the host, from a directory it chooses and registers as the "VsmShaders/" include
 # prefix; every include between them is spelled through that prefix:
 #   <dir>/                             the VSM's shaders (shaders/*.hlsl, *.hlsli): page management (vsmPageManagement.hlsl) and
-#                                      the writer contract writers include (vsmWriter.v1.hlsli)
+#                                      the writer contract writers include (vsmWriter.hlsli)
 #   <dir>/VSM/RootConstants/           the pass constant headers the shaders share with the passes (include/VSM/RootConstants)
 #   <dir>/ORGModuleServices/Modules/   the OMS module ABI headers the shaders include
 # The page management also includes the host's view interface, "VsmHost/vsm_view.hlsli", from the host's shader root
@@ -136,9 +136,9 @@ set(VSM_SHADER_FILES
     "${VSM_SHADER_SOURCE_DIR}/vsmDepth.hlsli"
     "${VSM_SHADER_SOURCE_DIR}/vsmPageManagement.hlsl"
     "${VSM_SHADER_SOURCE_DIR}/vsmPageManagement.hlsli"
-    "${VSM_SHADER_SOURCE_DIR}/vsmReceiver.v1.hlsli"
+    "${VSM_SHADER_SOURCE_DIR}/vsmReceiver.hlsli"
     "${VSM_SHADER_SOURCE_DIR}/vsmWave.hlsli"
-    "${VSM_SHADER_SOURCE_DIR}/vsmWriter.v1.hlsli")
+    "${VSM_SHADER_SOURCE_DIR}/vsmWriter.hlsli")
 set(VSM_SHADER_ROOT_CONSTANT_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmAdmitPagesRootConstants.h"
     "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmAllocateRootConstants.h"
