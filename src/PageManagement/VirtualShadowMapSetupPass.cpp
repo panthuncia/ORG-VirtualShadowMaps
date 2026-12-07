@@ -161,7 +161,6 @@ VirtualShadowMapSetupPass::VirtualShadowMapSetupPass(
     std::shared_ptr<org::Buffer> fallbackCandidateCountBuffer,
     std::shared_ptr<org::Buffer> writersIncompleteBuffer,
     std::shared_ptr<vsm::WriterRegistry> virtualShadowCasters,
-    std::shared_ptr<const vsm::IFrameSource> frameSource,
     bool forceResetResources)
     : m_services(services)
     , m_state(std::move(state))
@@ -176,7 +175,6 @@ VirtualShadowMapSetupPass::VirtualShadowMapSetupPass(
     , m_statsBuffer(std::move(statsBuffer))
     , m_fallbackCandidateCountBuffer(std::move(fallbackCandidateCountBuffer))
     , m_writersIncompleteBuffer(std::move(writersIncompleteBuffer))
-    , m_frameSource(std::move(frameSource))
     , m_virtualShadowCasters(std::move(virtualShadowCasters))
     , m_forceResetResources(forceResetResources)
 {
@@ -205,7 +203,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
 {
     const bool disableVirtualShadowPageCaching =
         m_services.TryGetBool(VsmDisableVirtualShadowPageCachingSettingName).value();
-    const auto frame = m_frameSource ? m_frameSource->ReadFrame(executionContext.hostData) : nullptr;
+    const auto frame = vsm::ReadFrame(executionContext.hostData);
     const bool renderResolutionChanged =
         frame != nullptr &&
         m_previousRenderResolutionValid &&

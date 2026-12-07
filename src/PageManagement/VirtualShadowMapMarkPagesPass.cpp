@@ -26,11 +26,9 @@ VirtualShadowMapMarkPagesPass::VirtualShadowMapMarkPagesPass(
     std::shared_ptr<org::Buffer> markedBlocksListBuffer,
     std::shared_ptr<org::Buffer> markedBlocksCountBuffer,
     std::shared_ptr<org::Buffer> receiverSubpageMaskBuffer,
-    uint32_t maskReceiverSubpageMode,
-    std::shared_ptr<const vsm::IFrameSource> frameSource)
+    uint32_t maskReceiverSubpageMode)
     : m_services(services)
     , m_state(std::move(state))
-    , m_frameSource(std::move(frameSource))
     , m_tileWorkBuffer(std::move(tileWorkBuffer))
     , m_tileCountBuffer(std::move(tileCountBuffer))
     , m_indirectArgsBuffer(std::move(indirectArgsBuffer))
@@ -85,10 +83,12 @@ void VirtualShadowMapMarkPagesPass::Update(const org::UpdateExecutionContext& ex
 VirtualShadowMarkFrameData VirtualShadowMapMarkPagesPass::Prepare(
     const VirtualShadowMapMarkPagesBindings& bindings, const org::PassPrepareContext& preparation) const
 {
-    const vsm::RenderSize size = m_frameSource->ReadRenderSize(preparation.preparationData);
+    const auto frame = vsm::ReadFrame(preparation.preparationData);
+    const uint32_t width = frame ? frame->renderWidth : 0u;
+    const uint32_t height = frame ? frame->renderHeight : 0u;
     if (m_receiverSubpageMode != VsmReceiverSubpageModeOff && !bindings.receiverMask)
         throw std::logic_error("receiver subpage mode requires a declared mask");
-    return {size.width, size.height, m_activeClipmapCount, m_receiverSubpageMode,
+    return {width, height, m_activeClipmapCount, m_receiverSubpageMode,
         m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed),
         VsmActiveSliceCount(m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed))};
 }

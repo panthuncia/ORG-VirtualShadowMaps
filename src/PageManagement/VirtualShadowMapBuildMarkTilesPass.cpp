@@ -15,12 +15,10 @@ namespace vsm {
 VirtualShadowMapBuildMarkTilesPass::VirtualShadowMapBuildMarkTilesPass(
     vsm::Services services,
     std::shared_ptr<org::Buffer> tileWorkBuffer,
-    std::shared_ptr<org::Buffer> tileCountBuffer,
-    std::shared_ptr<const vsm::IFrameSource> frameSource)
+    std::shared_ptr<org::Buffer> tileCountBuffer)
     : m_services(services)
     , m_tileWorkBuffer(std::move(tileWorkBuffer))
     , m_tileCountBuffer(std::move(tileCountBuffer))
-    , m_frameSource(std::move(frameSource))
 {
 }
 
@@ -44,8 +42,9 @@ void VirtualShadowMapBuildMarkTilesPass::Update(const org::UpdateExecutionContex
 
 VirtualShadowMapBuildMarkTilesFrame VirtualShadowMapBuildMarkTilesPass::Prepare(
     const VirtualShadowMapBuildMarkTilesBindings&, const org::PassPrepareContext& preparation) const {
-    const vsm::RenderSize size = m_frameSource->ReadRenderSize(preparation.preparationData);
-    return {size.width, size.height};
+    const auto frame = vsm::ReadFrame(preparation.preparationData);
+    if (!frame) return {};
+    return {frame->renderWidth, frame->renderHeight};
 }
 
 void VirtualShadowMapBuildMarkTilesPass::ShutdownPass() {}

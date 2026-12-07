@@ -455,7 +455,6 @@ void Extension::AppendPrelude(std::vector<org::ExternalPassDesc>& outPasses)
             r.predictiveCandidateCount,
             r.writersIncomplete,
             writers,
-            m_build->Options().frameSource,
             m_build->TakeResetRequest()));
     // The host binds the frame-begin anchor (BasicRenderer: after CLod streaming begins its frame).
     shadowSetupPassDesc.At(org::ExternalInsertPoint::After(std::string(vsm::kHostAnchorFrameBegin)));
@@ -493,7 +492,7 @@ void Extension::AppendPrelude(std::vector<org::ExternalPassDesc>& outPasses)
     const std::string shadowBuildMarkTilesPassName = PassName("BuildMarkTilesPass");
     auto shadowBuildMarkTilesPassDesc = org::ExternalPassDesc::Compute(
         shadowBuildMarkTilesPassName,
-        std::make_shared<VirtualShadowMapBuildMarkTilesPass>(services, r.markTileWork, r.markTileCount, m_build->Options().frameSource));
+        std::make_shared<VirtualShadowMapBuildMarkTilesPass>(services, r.markTileWork, r.markTileCount));
     shadowBuildMarkTilesPassDesc.At(org::ExternalInsertPoint::After(shadowInvalidatePagesPassName));
     outPasses.push_back(std::move(shadowBuildMarkTilesPassDesc));
 
@@ -521,8 +520,7 @@ void Extension::AppendPrelude(std::vector<org::ExternalPassDesc>& outPasses)
             r.markedBlocksList,
             r.markedBlocksCount,
             r.receiverSubpageMask,
-            r.receiverSubpageMode,
-            m_build->Options().frameSource));
+            r.receiverSubpageMode));
     shadowMarkPagesPassDesc.At(org::ExternalInsertPoint::After(shadowBuildMarkTileDispatchArgsPassName));
     shadowMarkPagesPassDesc.preferredQueueKind = org::QueueKind::Graphics;
     outPasses.push_back(std::move(shadowMarkPagesPassDesc));

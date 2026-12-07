@@ -27,7 +27,8 @@ A host compiles the shaders at run time. `vsm_stage_module_shaders(<target> <dir
 `VsmShaders/` include prefix, and every include among them is spelled through it. The page management includes one host
 file, `host/vsm_view.hlsli`, from the host's shader root: the host view interface, one accessor for the primary view's
 linear depth (`VsmIn::View::PrimaryLinearDepth`, `VSM/VsmNames.h`). Everything else a frame needs reaches the VSM on the CPU
-through `vsm::IFrameSource` and is written into `Vsm::Frame`.
+as a `vsm::Frame` (`VSM/VsmFrame.h`) the host carries in each frame's host data (`ORGModuleServices/Modules/HostFrame.h`),
+and is written into `Vsm::Frame`.
 
 ## Building
 

@@ -29,8 +29,7 @@ public:
     VirtualShadowMapBuildMarkTilesPass(
         vsm::Services services,
         std::shared_ptr<org::Buffer> tileWorkBuffer,
-        std::shared_ptr<org::Buffer> tileCountBuffer,
-        std::shared_ptr<const vsm::IFrameSource> frameSource);
+        std::shared_ptr<org::Buffer> tileCountBuffer);
 
     VirtualShadowMapBuildMarkTilesBindings Declare(org::PassBuilder& builder);
     void Initialize();
@@ -45,7 +44,6 @@ private:
     vsm::Services m_services;
     std::shared_ptr<org::Buffer> m_tileWorkBuffer;
     std::shared_ptr<org::Buffer> m_tileCountBuffer;
-    std::shared_ptr<const vsm::IFrameSource> m_frameSource;
 };
 
 } // namespace vsm

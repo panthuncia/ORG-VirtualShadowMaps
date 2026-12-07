@@ -36,8 +36,6 @@ struct BuildOptions {
     // The host's persistent atlas for this build (vsm::EnsureDirectionalAtlas). Without one that matches the build's settings,
     // the build makes its own.
     std::shared_ptr<const DirectionalAtlas> directionalVsm;
-    // The host's frame: the primary camera, the shadow lights and their views (BasicRenderer: MakeBrVsmFrameSource).
-    std::shared_ptr<const IFrameSource> frameSource;
     // The page upgrade requests the VSM admits (CLod streaming's: CLodVirtualShadowUpgrades). Empty: none.
     UpgradeQueue upgrades;
     // The host passes that read the shadow map this frame: the VSM's last pass runs before them.

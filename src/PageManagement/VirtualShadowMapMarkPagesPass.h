@@ -53,8 +53,7 @@ public:
         std::shared_ptr<org::Buffer> markedBlocksListBuffer,
         std::shared_ptr<org::Buffer> markedBlocksCountBuffer,
         std::shared_ptr<org::Buffer> receiverSubpageMaskBuffer,
-        uint32_t maskReceiverSubpageMode,
-        std::shared_ptr<const vsm::IFrameSource> frameSource);
+        uint32_t maskReceiverSubpageMode);
 
     VirtualShadowMapMarkPagesBindings Declare(org::PassBuilder& builder);
     void Update(const org::UpdateExecutionContext& executionContext) override;
@@ -67,7 +66,6 @@ private:
     vsm::Services m_services;
     std::shared_ptr<vsm::State> m_state;
 
-    std::shared_ptr<const vsm::IFrameSource> m_frameSource;
     std::shared_ptr<org::Buffer> m_tileWorkBuffer;
     std::shared_ptr<org::Buffer> m_tileCountBuffer;
     std::shared_ptr<org::Buffer> m_indirectArgsBuffer;

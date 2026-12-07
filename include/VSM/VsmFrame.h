@@ -4,9 +4,8 @@
 #include <memory>
 #include <vector>
 
+#include <ORGModuleServices/Modules/HostFrame.h>
 #include <ORGModuleServices/Modules/SceneContracts.h>
-
-namespace org { class IHostExecutionData; }
 
 namespace vsm {
 
@@ -37,7 +36,9 @@ struct ShadowLights {
     std::vector<LocalLight> local;
 };
 
-// What the VSM reads of the host's frame.
+// What the VSM reads of the host's frame. The host makes one per frame, when it makes the frame's host data, and carries it
+// there (ORGModuleServices/Modules/HostFrame.h: its IHostExecutionData answers Get<std::shared_ptr<const vsm::Frame>>()).
+// The VSM's passes read it with ReadFrame.
 struct Frame {
     // The host's frame index, increasing by one per frame. Page metadata stamps it (allocation, clear epochs, cooldowns).
     uint32_t frameIndex = 0;
@@ -51,19 +52,9 @@ struct Frame {
     float deformationShadowRadius = 0.0f;
 };
 
-struct RenderSize {
-    uint32_t width = 0;
-    uint32_t height = 0;
-};
-
-// The host's frame for the VSM's passes. hostData is the update, preparation or execution context's host data. Any thread.
-class IFrameSource {
-public:
-    virtual ~IFrameSource() = default;
-    // Null when hostData carries no frame.
-    virtual std::shared_ptr<const Frame> ReadFrame(const org::IHostExecutionData* hostData) const = 0;
-    // The frame's render size alone; zero without a frame.
-    virtual RenderSize ReadRenderSize(const org::IHostExecutionData* hostData) const = 0;
-};
+// The frame an update, preparation or execution context's host data carries; null when there is none. Any thread.
+inline std::shared_ptr<const Frame> ReadFrame(const org::IHostExecutionData* hostData) {
+    return org::modules::ReadHostFrame<Frame>(hostData);
+}
 
 } // namespace vsm
