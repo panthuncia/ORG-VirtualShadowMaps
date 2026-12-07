@@ -14,11 +14,11 @@
 //
 // The main camera, the render size, the frame index and the SMRT and receiver trace settings come from Vsm::Frame. Defining
 // VSM_RECEIVER_SCREEN_TRACE compiles in the adaptive receiver trace, which reads the host's primary linear depth
-// (VsmHostPrimaryLinearDepth, host/vsm_view.hlsli).
+// (VsmHostPrimaryLinearDepth, VsmHost/vsm_view.hlsli).
 
 #include "VsmShaders/vsmClipmap.hlsli"
 #include "VsmShaders/vsmDepth.hlsli"
-#include "host/vsm_view.hlsli"
+#include "VsmHost/vsm_view.hlsli"
 
 // A receiving surface point.
 struct VsmReceiverInput

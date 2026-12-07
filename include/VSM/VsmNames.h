@@ -9,6 +9,12 @@
 // maps the logical names to its own through org::ModuleBindings.
 namespace vsm {
 
+	// The prefix the VSM's shaders are named and included under: its shader root.
+	inline constexpr std::string_view kShaderPrefix = "VsmShaders/";
+	// The prefix of the host's implementation of the VSM's view interface (vsm_view.hlsli): the VSM's shaders include it under
+	// it, and the host registers it for the folder its implementation is in.
+	inline constexpr std::string_view kHostShaderPrefix = "VsmHost/";
+
 	// Every VSM pass is named "Vsm::<suffix>".
 	inline constexpr std::string_view kPassPrefix = "Vsm::";
 
@@ -42,7 +48,7 @@ namespace Vsm {
 } // namespace Vsm
 
 // What the VSM's page management reads from the host's views (the rest of the frame comes in vsm::Frame) (the VSM host view interface,
-// shaders/host/vsm_view.hlsli). A host binds each to its own resource through org::ModuleBindings.
+// shaders/host/vsm/vsm_view.hlsli). A host binds each to its own resource through org::ModuleBindings.
 namespace VsmIn::View {
 	// The primary view's linear depth, which page marking reads.
 	inline constexpr std::string_view PrimaryLinearDepth = "VsmIn::View::PrimaryLinearDepth";

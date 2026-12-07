@@ -121,8 +121,8 @@ endif()
 #                                      the writer contract writers include (vsmWriter.v1.hlsli)
 #   <dir>/VSM/RootConstants/           the pass constant headers the shaders share with the passes (include/VSM/RootConstants)
 #   <dir>/ORGModuleServices/Modules/   the OMS module ABI headers the shaders include
-# The page management also includes the host's view interface, "host/vsm_view.hlsli", from the host's shader root
-# (the contract is documented in BasicRenderer's copy, shaders/host/vsm_view.hlsli).
+# The page management also includes the host's view interface, "VsmHost/vsm_view.hlsli", from the host's shader root
+# (the contract is documented in BasicRenderer's copy, shaders/host/vsm/vsm_view.hlsli).
 set(VSM_SHADER_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/shaders")
 if(DEFINED ORG_MODULE_SERVICES_SHADER_DIR)
     set(VSM_ORG_MODULE_SHADER_DIR "${ORG_MODULE_SERVICES_SHADER_DIR}")

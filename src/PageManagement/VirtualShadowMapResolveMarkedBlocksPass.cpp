@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
+#include <VSM/VsmFrame.h>
 #include <VSM/VsmLayout.h>
 #include <VSM/VsmRootConstants.h>
 #include <VSM/VsmSettingNames.h>
@@ -55,10 +56,8 @@ void VirtualShadowMapResolveMarkedBlocksPass::Initialize() {}
 
 void VirtualShadowMapResolveMarkedBlocksPass::Update(const org::UpdateExecutionContext& executionContext)
 {
-    (void)executionContext;
-    m_activeClipmapCount = (std::min)(
-        static_cast<uint32_t>(static_cast<uint8_t>(m_services.TryGetInt("numDirectionalLightCascades").value())),
-        VsmMaxSupportedClipmapCount);
+    const auto frame = vsm::ReadFrame(executionContext.hostData);
+    m_activeClipmapCount = (std::min)(frame ? frame->directionalClipmapCount : 0u, VsmMaxSupportedClipmapCount);
 }
 
 VirtualShadowMapResolveMarkedBlocksFrame VirtualShadowMapResolveMarkedBlocksPass::Prepare(

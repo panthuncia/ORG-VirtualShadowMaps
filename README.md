@@ -23,9 +23,10 @@ chain.
 ## Shaders
 
 A host compiles the shaders at run time. `vsm_stage_module_shaders(<target> <dir>)` copies them into `<dir>` (the shaders,
-`VSM/RootConstants/` and the OMS module ABI headers under `ORGModuleServices/Modules/`); the host registers `<dir>` as the
-`VsmShaders/` include prefix, and every include among them is spelled through it. The page management includes one host
-file, `host/vsm_view.hlsli`, from the host's shader root: the host view interface, one accessor for the primary view's
+`VSM/RootConstants/` and the OMS module ABI headers under `ORGModuleServices/Modules/`); a build registers `<dir>` as the
+VSM's shader root, the `VsmShaders/` include prefix (`vsm::kShaderPrefix`), when the host passes it as
+`BuildOptions::shaderDirectory`, and every include among them is spelled through it. The page management includes one host
+file, `VsmHost/vsm_view.hlsli`, through the prefix the host registers for its implementation (`vsm::kHostShaderPrefix`): the host view interface, one accessor for the primary view's
 linear depth (`VsmIn::View::PrimaryLinearDepth`, `VSM/VsmNames.h`). Everything else a frame needs reaches the VSM on the CPU
 as a `vsm::Frame` (`VSM/VsmFrame.h`) the host carries in each frame's host data (`ORGModuleServices/Modules/HostFrame.h`),
 and is written into `Vsm::Frame`.

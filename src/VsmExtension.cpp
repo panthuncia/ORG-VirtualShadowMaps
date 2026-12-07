@@ -5,6 +5,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include <ORGModuleServices/Modules/ModulePipelineService.h>
+
 #include <VSM/VsmAtlas.h>
 #include <VSM/VsmManifest.h>
 #include <VSM/VsmNames.h>
@@ -54,8 +56,9 @@ org::ExternalInsertPoint MakeShadowTailInsertPoint(const std::string& afterPassN
 {
     auto insertPoint = org::ExternalInsertPoint::After(afterPassName);
     // The dynamic atlas contains current-pose skinned depth. Keep the complete shadow producer chain ahead of every receiver
-    // instead of allowing one to sample the previous frame.
-    insertPoint.before.insert(insertPoint.before.end(), receiverPasses.begin(), receiverPasses.end());
+    // instead of allowing one to sample the previous frame. A receiver is ordered against only when the graph has it: a host's
+    // receivers run in some builds (reflections) or in a later graph.
+    insertPoint.beforeIfPresent.insert(insertPoint.beforeIfPresent.end(), receiverPasses.begin(), receiverPasses.end());
     return insertPoint;
 }
 
@@ -68,7 +71,9 @@ namespace {
 vsm::Services ServicesOf(const vsm::BuildOptions& options)
 {
     if (!options.host) throw std::invalid_argument("vsm::BuildOptions::host is required");
-    return vsm::Services::FromHost(*options.host);
+    vsm::Services services = vsm::Services::FromHost(*options.host);
+    org::modules::RegisterModuleShaderRoot(services.Pipelines(), vsm::kShaderPrefix, options.shaderDirectory, { "Vsm::" });
+    return services;
 }
 
 } // namespace
@@ -131,7 +136,6 @@ void Build::MakeResources()
         if (resource && m_options.publishResource) m_options.publishResource(resource, buffer);
     };
     auto& r = m_resources;
-    r.providerEnabled = m_services.TryGetBool("enableShadows").value();
     const vsm::ResolutionSettings resolutionSettings = vsm::ReadResolutionSettings(m_services);
     r.backingResolution = vsm::ConfiguredBackingResolution(resolutionSettings);
     r.maxPhysicalPageCount = vsm::ConfiguredMaxPhysicalPageCapacity(resolutionSettings);
@@ -757,11 +761,8 @@ void Extension::AppendTail(std::vector<org::ExternalPassDesc>& outPasses, const 
 
 std::shared_ptr<org::Resource> Extension::ProvideResource(org::ResourceIdentifier const& key)
 {
-    // The graph may ask at preparation, after the build: the setting as the build was made, not the live one.
+    // A host that turns shadows off builds no VSM, so a build always provides its resources.
     const auto& r = m_build->Resources();
-    if (!r.providerEnabled) {
-        return nullptr;
-    }
     if (key == Vsm::PageTable) return r.pageTable;
     if (key == Vsm::PhysicalPages) return r.physicalPages;
     if (key == Vsm::ClipmapInfo) return r.clipmapInfo;
@@ -771,20 +772,12 @@ std::shared_ptr<org::Resource> Extension::ProvideResource(org::ResourceIdentifie
     if (key == Vsm::PhysicalPageInfo) return r.pageMetadata;
     if (key == Vsm::Stats) return r.stats;
     if (key == Vsm::ReceiverHistory) return r.receiverHistory;
-    // SARP's names for the same resources.
-    const std::string name = key.ToString();
-    if (name == "sarp.vsm.directional.page-table") return r.pageTable;
-    if (name == "sarp.vsm.directional.physical-pages") return r.physicalPages;
-    if (name == "sarp.vsm.directional.shadow-cameras") return r.sliceCameras;
     return nullptr;
 }
 
 std::vector<org::ResourceIdentifier> Extension::GetSupportedKeys()
 {
     const auto& r = m_build->Resources();
-    if (!r.providerEnabled) {
-        return {};
-    }
     std::vector<org::ResourceIdentifier> keys = {
         Vsm::PageTable,
         Vsm::PhysicalPages,
@@ -794,9 +787,6 @@ std::vector<org::ResourceIdentifier> Extension::GetSupportedKeys()
         Vsm::ViewSlices,
         Vsm::PhysicalPageInfo,
         Vsm::Stats,
-        org::ResourceIdentifier{ "sarp.vsm.directional.page-table" },
-        org::ResourceIdentifier{ "sarp.vsm.directional.physical-pages" },
-        org::ResourceIdentifier{ "sarp.vsm.directional.shadow-cameras" },
     };
     if (r.receiverHistory) keys.push_back(Vsm::ReceiverHistory);
     return keys;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <string>
@@ -38,10 +39,13 @@ struct BuildOptions {
     std::shared_ptr<const DirectionalAtlas> directionalVsm;
     // The page upgrade requests the VSM admits (CLod streaming's: CLodVirtualShadowUpgrades). Empty: none.
     UpgradeQueue upgrades;
-    // The host passes that read the shadow map this frame: the VSM's last pass runs before them.
+    // The host passes that read the shadow map this frame: the VSM's last pass runs before each of them that the graph has.
     std::vector<std::string> receiverPasses;
     // The host whose services the VSM uses (VSM/VsmServices.h): its pipelines (required) and settings.
     org::modules::IModuleHost* host = nullptr;
+    // The folder the host staged the VSM's shaders in (vsm_stage_module_shaders), which the build registers as the VSM's shader
+    // root (kShaderPrefix, VSM/VsmNames.h) with the host's pipeline service. Empty: the host registered the root itself.
+    std::filesystem::path shaderDirectory;
     // The VSM's state (VSM/VsmTypes.h), shared with its writers: the writer registry's. Without one the build makes its own.
     std::shared_ptr<State> state;
     // Where the build lists its resources for the host's diagnostics. Empty: nowhere.

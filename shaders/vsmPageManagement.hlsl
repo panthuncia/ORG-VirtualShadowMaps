@@ -21,7 +21,7 @@
 #include "VsmShaders/VSM/RootConstants/vsmClearUintBufferRootConstants.h"
 #include "VsmShaders/VSM/RootConstants/vsmBuildDispatchArgsRootConstants.h"
 // The host's views and frame (VsmIn::View::*), through the VSM host view interface.
-#include "host/vsm_view.hlsli"
+#include "VsmHost/vsm_view.hlsli"
 #include "VsmShaders/vsmPageManagement.hlsli"
 
 [shader("compute")]

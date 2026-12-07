@@ -71,8 +71,6 @@ struct FrameResources {
     // The sizes, from the build's settings.
     uint32_t backingResolution = 0u;
     uint32_t maxPhysicalPageCount = 0u;
-    // Whether the VSM provides its resources to the graph (the enableShadows setting, read when made).
-    bool providerEnabled = false;
 };
 
 // One frame build's virtual shadow map: its resources and its writers, shared by the VSM extension and the CLod shadow

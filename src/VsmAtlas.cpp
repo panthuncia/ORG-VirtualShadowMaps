@@ -6,6 +6,7 @@
 #include <spdlog/spdlog.h>
 
 #include "Render/MemoryIntrospectionAPI.h"
+#include "Render/Runtime/OpenRenderGraphSettings.h"
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 
@@ -59,7 +60,9 @@ std::shared_ptr<org::Buffer> MakeStructuredBuffer(uint32_t elements, uint32_t st
 
 uint32_t UpgradeUploadSlotCount(const Services& services)
 {
-    return std::min<uint32_t>(static_cast<uint32_t>(static_cast<uint8_t>(services.TryGetInt("numFramesInFlight").value())) + 1u, 8u);
+    (void)services;
+    // ORG's frames in flight, which the host sets for ORG's own uploads.
+    return std::min<uint32_t>((std::max)(org::runtime::GetOpenRenderGraphSettings().numFramesInFlight, 1u) + 1u, 8u);
 }
 
 void EnsureDirectionalAtlas(DirectionalAtlas& atlas, const Services& services, const AtlasReceiverOptions& receivers)

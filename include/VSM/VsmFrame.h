@@ -50,6 +50,9 @@ struct Frame {
     // The world-space distance from the camera within which deformed (skinned, wind-animated) casters animate in shadows, as
     // the host has it: not clamped. Clipmap levels within it take the dynamic layer.
     float deformationShadowRadius = 0.0f;
+    // How many clipmap levels the directional light's map has this frame (the host's cascade count). Page marking and
+    // resolve walk this many; more than VsmMaxSupportedClipmapCount is clamped.
+    uint32_t directionalClipmapCount = 0;
 };
 
 // The frame an update, preparation or execution context's host data carries; null when there is none. Any thread.
