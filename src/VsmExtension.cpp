@@ -221,6 +221,7 @@ void Build::MakeResources()
         r.upgradeUploadBuffers.clear();
         for (uint32_t slotIndex = 0u; slotIndex < vsm::UpgradeUploadSlotCount(m_services); ++slotIndex) {
             auto buffer = org::Buffer::CreateUnmaterializedStructuredBuffer(
+                rhi::ContentLifetime::Transient,
                 VsmMaxInvalidationInputs,
                 sizeof(VsmUpgradeInvalidationInput),
                 false,

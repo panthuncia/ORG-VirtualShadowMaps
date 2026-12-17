@@ -38,7 +38,7 @@ std::shared_ptr<org::Buffer> MakePersistentBuffer(uint32_t elements, uint32_t st
 std::shared_ptr<org::Buffer> MakeFrameBuffer()
 {
     constexpr uint32_t size = (sizeof(VsmFrameInfo) + 255u) & ~255u;
-    auto buffer = org::Buffer::CreateShared(rhi::HeapType::DeviceLocal, size, false);
+    auto buffer = org::Buffer::CreateShared(rhi::ContentLifetime::Persistent, rhi::HeapType::DeviceLocal, size, false);
     buffer->SetName(ResourceName("Frame"));
     org::BufferBase::DescriptorRequirements views{};
     views.createCBV = true;
@@ -52,9 +52,11 @@ std::shared_ptr<org::Buffer> MakeFrameBuffer()
 std::shared_ptr<org::Buffer> MakeStructuredBuffer(uint32_t elements, uint32_t stride, bool unorderedAccess,
     bool unorderedAccessCounter, bool nonShaderVisibleUnorderedAccess, bool allowAlias)
 {
+    // One the graph may alias is written before it is read every frame. The others carry pages, requests or counts to later frames.
+    const bool aliased = allowAlias && unorderedAccess;
     auto buffer = org::Buffer::CreateUnmaterializedStructuredBuffer(
-        elements, stride, unorderedAccess, unorderedAccessCounter, nonShaderVisibleUnorderedAccess, rhi::HeapType::DeviceLocal);
-    buffer->SetAllowAlias(allowAlias && unorderedAccess);
+        aliased ? rhi::ContentLifetime::Transient : rhi::ContentLifetime::Persistent, elements, stride, unorderedAccess, unorderedAccessCounter, nonShaderVisibleUnorderedAccess, rhi::HeapType::DeviceLocal);
+    buffer->SetAllowAlias(aliased);
     return buffer;
 }
 
@@ -115,6 +117,7 @@ void EnsureDirectionalAtlas(DirectionalAtlas& atlas, const Services& services, c
         atlas.upgradeUploadSlots.clear();
         for (uint32_t slotIndex = 0u; slotIndex < slotCount; ++slotIndex) {
             auto buffer = org::Buffer::CreateUnmaterializedStructuredBuffer(
+                rhi::ContentLifetime::Transient,
                 VsmMaxInvalidationInputs,
                 sizeof(VsmUpgradeInvalidationInput),
                 false,
@@ -146,6 +149,7 @@ void EnsureDirectionalAtlas(DirectionalAtlas& atlas, const Services& services, c
 org::TextureDescription ReceiverHistoryDescription(uint32_t width, uint32_t height)
 {
     org::TextureDescription desc;
+    desc.contentLifetime = rhi::ContentLifetime::History; // one slice a frame: the other holds the last frame
     desc.channels = 4;
     desc.format = rhi::Format::R32G32B32A32_UInt;
     desc.hasSRV = false;
@@ -159,6 +163,7 @@ org::TextureDescription ReceiverHistoryDescription(uint32_t width, uint32_t heig
 org::TextureDescription PageTableDescription()
 {
     org::TextureDescription desc;
+    desc.contentLifetime = rhi::ContentLifetime::Persistent; // cached pages
     org::ImageDimensions dims;
     dims.width = VsmMaxPageTableResolution;
     dims.height = VsmMaxPageTableResolution;
@@ -179,6 +184,7 @@ org::TextureDescription PageTableDescription()
 org::TextureDescription PhysicalPagesDescription(uint32_t backingResolution, uint32_t maxPhysicalPages)
 {
     org::TextureDescription desc;
+    desc.contentLifetime = rhi::ContentLifetime::Persistent; // cached pages
     org::ImageDimensions dims;
     const uint32_t sanitizedBackingResolution = VsmSanitizeBackingResolution(backingResolution);
     const uint32_t atlasPagesWide = (std::max)(
@@ -204,6 +210,7 @@ org::TextureDescription PhysicalPagesDescription(uint32_t backingResolution, uin
 org::TextureDescription DirtyHierarchyDescription()
 {
     org::TextureDescription desc;
+    desc.contentLifetime = rhi::ContentLifetime::Transient; // built from the dirty page flags every frame
     org::ImageDimensions dims;
     dims.width = VsmMaxPageTableResolution;
     dims.height = VsmMaxPageTableResolution;

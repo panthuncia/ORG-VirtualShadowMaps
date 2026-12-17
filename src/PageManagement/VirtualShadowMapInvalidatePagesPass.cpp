@@ -36,7 +36,7 @@ VirtualShadowMapInvalidatePagesPass::VirtualShadowMapInvalidatePagesPass(
 {
     // The writers' invalidation bounds, uploaded each frame there are any (one 32-byte row each).
     m_boundsInvalidationBuffer = org::Buffer::CreateUnmaterializedStructuredBuffer(
-        VsmMaxInvalidationInputs, sizeof(float) * 4u + sizeof(uint32_t) * 4u, false);
+        rhi::ContentLifetime::Transient, VsmMaxInvalidationInputs, sizeof(float) * 4u + sizeof(uint32_t) * 4u, false);
     m_boundsInvalidationBuffer->SetAllowAlias(false);
     m_boundsInvalidationBuffer->Materialize();
     m_boundsInvalidationBuffer->SetName("CLod.VirtualShadow.ExtensionInvalidationBounds");
