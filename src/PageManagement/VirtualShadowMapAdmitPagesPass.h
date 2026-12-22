@@ -1,7 +1,7 @@
 #pragma once
 
-#include <VSM/VsmServices.h>
-#include <VSM/VsmTypes.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmTypes.h>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -9,13 +9,13 @@
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
 #include "RenderPasses/Base/TypedRenderGraphPass.h"
-#include <VSM/VsmUpgrades.h>
+#include <ORGVirtualShadowMaps/VsmUpgrades.h>
 #include <ORGModuleServices/Modules/RecordHelpers.h>
 
 namespace org { class Buffer; }
 namespace org { class PixelBuffer; }
 
-namespace vsm {
+namespace org::vsm {
 
 struct VirtualShadowMapAdmitPagesBindings {
     org::modules::ModulePipeline admitPipeline, applyUpgradesPipeline;
@@ -41,9 +41,9 @@ class VirtualShadowMapAdmitPagesPass final : public org::TypedRenderGraphPass<Vi
     VirtualShadowMapAdmitPagesFrame, VirtualShadowMapAdmitPagesBindings> {
 public:
     VirtualShadowMapAdmitPagesPass(
-        vsm::Services services,
+        org::vsm::Services services,
         // The VSM's state: the frame's active local light faces.
-        std::shared_ptr<vsm::State> state,
+        std::shared_ptr<org::vsm::State> state,
         std::shared_ptr<org::PixelBuffer> pageTableTexture,
         std::shared_ptr<org::Buffer> dirtyPageFlagsBuffer,
         std::vector<std::shared_ptr<org::Buffer>> upgradeInputBuffers,
@@ -51,7 +51,7 @@ public:
         std::shared_ptr<org::Buffer> clipmapInfoBuffer,
         std::shared_ptr<org::Buffer> sliceCamerasBuffer,
         std::shared_ptr<org::Buffer> statsBuffer,
-        vsm::UpgradeQueue upgradeQueue);
+        org::vsm::UpgradeQueue upgradeQueue);
 
     VirtualShadowMapAdmitPagesBindings Declare(org::PassBuilder& builder);
     VirtualShadowMapAdmitPagesFrame Prepare(const VirtualShadowMapAdmitPagesBindings&,
@@ -60,8 +60,8 @@ public:
         const VirtualShadowMapAdmitPagesFrame&, org::PassRecordContext&);
 
 private:
-    vsm::Services m_services;
-    std::shared_ptr<vsm::State> m_state;
+    org::vsm::Services m_services;
+    std::shared_ptr<org::vsm::State> m_state;
     std::shared_ptr<org::PixelBuffer> m_pageTableTexture;
     std::shared_ptr<org::Buffer> m_dirtyPageFlagsBuffer;
     std::vector<std::shared_ptr<org::Buffer>> m_upgradeInputBuffers;
@@ -69,7 +69,7 @@ private:
     std::shared_ptr<org::Buffer> m_clipmapInfoBuffer;
     std::shared_ptr<org::Buffer> m_sliceCamerasBuffer;
     std::shared_ptr<org::Buffer> m_statsBuffer;
-    vsm::UpgradeQueue m_upgradeQueue;
+    org::vsm::UpgradeQueue m_upgradeQueue;
 };
 
-} // namespace vsm
+} // namespace org::vsm

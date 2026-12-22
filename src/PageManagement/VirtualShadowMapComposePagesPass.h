@@ -1,6 +1,6 @@
 #pragma once
 
-#include <VSM/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
 #include <memory>
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
@@ -10,7 +10,7 @@
 namespace org { class Buffer; }
 namespace org { class PixelBuffer; }
 
-namespace vsm {
+namespace org::vsm {
 
 struct VirtualShadowMapComposePagesBindings {
     org::modules::ModulePipeline pipeline;
@@ -27,7 +27,7 @@ class VirtualShadowMapComposePagesPass final : public org::TypedRenderGraphPass<
     VirtualShadowMapComposePagesFrame, VirtualShadowMapComposePagesBindings> {
 public:
     VirtualShadowMapComposePagesPass(
-        vsm::Services services,
+        org::vsm::Services services,
         std::shared_ptr<org::PixelBuffer> staticPagesTexture,
         std::shared_ptr<org::PixelBuffer> dynamicPagesTexture,
         std::shared_ptr<org::PixelBuffer> pageTableTexture,
@@ -43,7 +43,7 @@ public:
     void ShutdownPass() {}
 
 private:
-    vsm::Services m_services;
+    org::vsm::Services m_services;
     std::shared_ptr<org::PixelBuffer> m_staticPagesTexture;
     std::shared_ptr<org::PixelBuffer> m_dynamicPagesTexture;
     std::shared_ptr<org::PixelBuffer> m_pageTableTexture;
@@ -51,4 +51,4 @@ private:
     std::shared_ptr<org::Buffer> m_statsBuffer;
 };
 
-} // namespace vsm
+} // namespace org::vsm

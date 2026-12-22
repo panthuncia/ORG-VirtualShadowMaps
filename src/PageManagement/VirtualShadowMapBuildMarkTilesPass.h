@@ -1,7 +1,7 @@
 #pragma once
 
-#include <VSM/VsmServices.h>
-#include <VSM/VsmFrame.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmFrame.h>
 
 #include <memory>
 
@@ -11,7 +11,7 @@
 
 namespace org { class Buffer; }
 
-namespace vsm {
+namespace org::vsm {
 
 struct VirtualShadowMapBuildMarkTilesBindings {
     org::modules::ModulePipeline pipeline;
@@ -27,7 +27,7 @@ class VirtualShadowMapBuildMarkTilesPass final : public org::TypedRenderGraphPas
     VirtualShadowMapBuildMarkTilesFrame, VirtualShadowMapBuildMarkTilesBindings> {
 public:
     VirtualShadowMapBuildMarkTilesPass(
-        vsm::Services services,
+        org::vsm::Services services,
         std::shared_ptr<org::Buffer> tileWorkBuffer,
         std::shared_ptr<org::Buffer> tileCountBuffer);
 
@@ -41,9 +41,9 @@ public:
     void ShutdownPass();
 
 private:
-    vsm::Services m_services;
+    org::vsm::Services m_services;
     std::shared_ptr<org::Buffer> m_tileWorkBuffer;
     std::shared_ptr<org::Buffer> m_tileCountBuffer;
 };
 
-} // namespace vsm
+} // namespace org::vsm

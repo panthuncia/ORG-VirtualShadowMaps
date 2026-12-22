@@ -1,7 +1,7 @@
 #pragma once
 
-#include <VSM/VsmServices.h>
-#include <VSM/VsmTypes.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmTypes.h>
 #include <memory>
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
@@ -11,7 +11,7 @@
 namespace org { class Buffer; }
 namespace org { class PixelBuffer; }
 
-namespace vsm {
+namespace org::vsm {
 
 struct VirtualShadowMapGatherStatsBindings {
     org::modules::ModulePipeline pipeline;
@@ -28,9 +28,9 @@ class VirtualShadowMapGatherStatsPass final : public org::TypedRenderGraphPass<V
     VirtualShadowMapGatherStatsFrame, VirtualShadowMapGatherStatsBindings> {
 public:
     VirtualShadowMapGatherStatsPass(
-        vsm::Services services,
+        org::vsm::Services services,
         // The VSM's state: the frame's active local light faces.
-        std::shared_ptr<vsm::State> state,
+        std::shared_ptr<org::vsm::State> state,
         std::shared_ptr<org::PixelBuffer> pageTableTexture,
         std::shared_ptr<org::Buffer> allocationCountBuffer,
         std::shared_ptr<org::Buffer> allocationIndirectArgsBuffer,
@@ -49,8 +49,8 @@ public:
     void ShutdownPass();
 
 private:
-    vsm::Services m_services;
-    std::shared_ptr<vsm::State> m_state;
+    org::vsm::Services m_services;
+    std::shared_ptr<org::vsm::State> m_state;
     std::shared_ptr<org::PixelBuffer> m_pageTableTexture;
     std::shared_ptr<org::Buffer> m_allocationCountBuffer;
     std::shared_ptr<org::Buffer> m_allocationIndirectArgsBuffer;
@@ -61,4 +61,4 @@ private:
     bool m_capturePreAllocateState = false;
 };
 
-} // namespace vsm
+} // namespace org::vsm

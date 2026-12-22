@@ -1,19 +1,19 @@
 #include "PageManagement/VirtualShadowMapBuildActiveBlocksPass.h"
 #include "Render/PassBuilders.h"
 
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
-#include <VSM/RootConstants/vsmBuildActiveBlocksRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmBuildActiveBlocksRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapBuildActiveBlocksPass::VirtualShadowMapBuildActiveBlocksPass(
-    vsm::Services services,
+    org::vsm::Services services,
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
     std::shared_ptr<org::Buffer> clipmapInfoBuffer,
     std::shared_ptr<org::Buffer> activeBlockMetadataBuffer,
@@ -29,7 +29,7 @@ VirtualShadowMapBuildActiveBlocksPass::VirtualShadowMapBuildActiveBlocksPass(
 VirtualShadowMapBuildActiveBlocksBindings VirtualShadowMapBuildActiveBlocksPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    builder.ConstantBuffer(Vsm::Frame);
+    builder.ConstantBuffer(org::vsm::res::Frame);
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
                 L"VsmBuildActiveBlocksCSMain", "CLod.VirtualShadow.BuildActiveBlocks.PSO",
                 {{L"CLOD_VSM_TWO_LAYER_ACTIVE_BLOCKS_VERSION", L"2"}})),
@@ -49,4 +49,4 @@ void VirtualShadowMapBuildActiveBlocksPass::Record(const VirtualShadowMapBuildAc
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, (VsmMaxMarkedBlockCount + 63u) / 64u);
 }
 
-} // namespace vsm
+} // namespace org::vsm

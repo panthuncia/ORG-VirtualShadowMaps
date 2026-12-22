@@ -1,15 +1,15 @@
 #include "PageManagement/VirtualShadowMapBuildDispatchArgsPass.h"
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 #include "Render/PassBuilders.h"
 
-#include <VSM/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
 #include "Resources/Buffers/Buffer.h"
-#include <VSM/RootConstants/vsmBuildDispatchArgsRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmBuildDispatchArgsRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapBuildDispatchArgsPass::VirtualShadowMapBuildDispatchArgsPass(
-    vsm::Services services,
+    org::vsm::Services services,
     std::shared_ptr<org::Buffer> sourceCounterBuffer,
     std::shared_ptr<org::Buffer> indirectArgsBuffer,
     uint32_t threadsPerGroup,
@@ -48,4 +48,4 @@ void VirtualShadowMapBuildDispatchArgsPass::Record(const VirtualShadowMapBuildDi
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, 1);
 }
 
-} // namespace vsm
+} // namespace org::vsm

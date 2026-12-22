@@ -4,18 +4,18 @@
 #include <algorithm>
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmFrame.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmFrame.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
-#include <VSM/RootConstants/vsmResolveMarkedBlocksRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmResolveMarkedBlocksRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapResolveMarkedBlocksPass::VirtualShadowMapResolveMarkedBlocksPass(
-    vsm::Services services,
+    org::vsm::Services services,
     std::shared_ptr<org::Buffer> markedBlocksMaskBuffer,
     std::shared_ptr<org::Buffer> markedBlocksListBuffer,
     std::shared_ptr<org::Buffer> markedBlocksCountBuffer,
@@ -56,13 +56,13 @@ void VirtualShadowMapResolveMarkedBlocksPass::Initialize() {}
 
 void VirtualShadowMapResolveMarkedBlocksPass::Update(const org::UpdateExecutionContext& executionContext)
 {
-    const auto frame = vsm::ReadFrame(executionContext.hostData);
+    const auto frame = org::vsm::ReadFrame(executionContext.hostData);
     m_activeClipmapCount = (std::min)(frame ? frame->directionalClipmapCount : 0u, VsmMaxSupportedClipmapCount);
 }
 
 VirtualShadowMapResolveMarkedBlocksFrame VirtualShadowMapResolveMarkedBlocksPass::Prepare(
     const VirtualShadowMapResolveMarkedBlocksBindings&, const org::PassPrepareContext&) const {
-    return {m_activeClipmapCount, vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services)).maxAllocationRequests};
+    return {m_activeClipmapCount, org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services)).maxAllocationRequests};
 }
 
 void VirtualShadowMapResolveMarkedBlocksPass::ShutdownPass() {}
@@ -85,4 +85,4 @@ void VirtualShadowMapResolveMarkedBlocksPass::Record(const VirtualShadowMapResol
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, (VsmMaxMarkedBlockCount + 63u) / 64u);
 }
 
-} // namespace vsm
+} // namespace org::vsm

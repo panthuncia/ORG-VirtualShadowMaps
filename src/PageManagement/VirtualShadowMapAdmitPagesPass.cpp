@@ -2,23 +2,23 @@
 #include "Render/PassBuilders.h"
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 #include <algorithm>
 #include <tracy/Tracy.hpp>
 
-#include <VSM/RootConstants/vsmAdmitPagesRootConstants.h>
-#include <VSM/RootConstants/vsmApplyUpgradesRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmAdmitPagesRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmApplyUpgradesRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapAdmitPagesPass::VirtualShadowMapAdmitPagesPass(
-    vsm::Services services,
-    std::shared_ptr<vsm::State> state,
+    org::vsm::Services services,
+    std::shared_ptr<org::vsm::State> state,
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
     std::shared_ptr<org::Buffer> dirtyPageFlagsBuffer,
     std::vector<std::shared_ptr<org::Buffer>> upgradeInputBuffers,
@@ -26,7 +26,7 @@ VirtualShadowMapAdmitPagesPass::VirtualShadowMapAdmitPagesPass(
     std::shared_ptr<org::Buffer> clipmapInfoBuffer,
     std::shared_ptr<org::Buffer> sliceCamerasBuffer,
     std::shared_ptr<org::Buffer> statsBuffer,
-    vsm::UpgradeQueue upgradeQueue)
+    org::vsm::UpgradeQueue upgradeQueue)
     : m_services(services)
     , m_state(std::move(state))
     , m_pageTableTexture(std::move(pageTableTexture))
@@ -43,7 +43,7 @@ VirtualShadowMapAdmitPagesPass::VirtualShadowMapAdmitPagesPass(
 VirtualShadowMapAdmitPagesBindings VirtualShadowMapAdmitPagesPass::Declare(org::PassBuilder& declaration)
 {
     declaration.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    declaration.ConstantBuffer(Vsm::Frame);
+    declaration.ConstantBuffer(org::vsm::res::Frame);
     VirtualShadowMapAdmitPagesBindings bindings{
         m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
             L"VsmAdmitPagesCSMain", "CLod.VirtualShadow.AdmitPages.PSO")),
@@ -67,7 +67,7 @@ VirtualShadowMapAdmitPagesFrame VirtualShadowMapAdmitPagesPass::Prepare(
 {
     VirtualShadowMapAdmitPagesFrame frame{};
     const auto upgrades = m_upgradeQueue.Pending();
-    frame.pageTableResolution = vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services)).pageTableResolution;
+    frame.pageTableResolution = org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services)).pageTableResolution;
     frame.normalBudget = static_cast<uint32_t>(m_services.GetInt(VsmDirectionalPageRenderBudgetSettingName));
     frame.upgradeBudget = static_cast<uint32_t>(m_services.GetInt(VsmDirectionalUpgradePageRenderBudgetSettingName));
     frame.upgradeCooldownFrames = static_cast<uint32_t>(m_services.GetInt(VsmUpgradeCooldownFramesSettingName));
@@ -129,4 +129,4 @@ void VirtualShadowMapAdmitPagesPass::Record(const VirtualShadowMapAdmitPagesBind
     }
 }
 
-} // namespace vsm
+} // namespace org::vsm

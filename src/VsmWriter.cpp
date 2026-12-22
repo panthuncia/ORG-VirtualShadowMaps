@@ -1,10 +1,10 @@
-#include <VSM/VsmWriter.h>
+#include <ORGVirtualShadowMaps/VsmWriter.h>
 
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace vsm {
+namespace org::vsm {
 
 std::string Anchors::Resolve(std::string_view anchor) const
 {
@@ -174,4 +174,4 @@ void WriterRegistry::GatherRaster(const WriterContext& context, PassBuilder& bui
     }
 }
 
-} // namespace vsm
+} // namespace org::vsm

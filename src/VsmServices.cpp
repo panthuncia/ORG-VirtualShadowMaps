@@ -1,8 +1,8 @@
-#include "VSM/VsmServices.h"
+#include "ORGVirtualShadowMaps/VsmServices.h"
 
-#include "VSM/VsmLayout.h"
-#include "VSM/VsmSettingNames.h"
-#include "VSM/VsmSettings.h"
+#include "ORGVirtualShadowMaps/VsmLayout.h"
+#include "ORGVirtualShadowMaps/VsmSettingNames.h"
+#include "ORGVirtualShadowMaps/VsmSettings.h"
 
 #include <stdexcept>
 #include <string>
@@ -13,7 +13,7 @@
 #include <ORGModuleServices/Modules/SettingsService.h>
 #include <ORGModuleServices/Modules/TelemetryService.h>
 
-namespace vsm {
+namespace org::vsm {
 
 Services Services::FromHost(org::modules::IModuleHost& host)
 {
@@ -101,4 +101,4 @@ ResolutionSettings ReadResolutionSettings(const Services& services)
     };
 }
 
-} // namespace vsm
+} // namespace org::vsm

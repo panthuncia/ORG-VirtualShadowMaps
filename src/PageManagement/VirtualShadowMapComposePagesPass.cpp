@@ -2,17 +2,17 @@
 #include "Render/PassBuilders.h"
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
-#include <VSM/RootConstants/vsmComposeRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmComposeRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapComposePagesPass::VirtualShadowMapComposePagesPass(
-    vsm::Services services,
+    org::vsm::Services services,
     std::shared_ptr<org::PixelBuffer> staticPagesTexture,
     std::shared_ptr<org::PixelBuffer> dynamicPagesTexture,
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
@@ -40,7 +40,7 @@ VirtualShadowMapComposePagesBindings VirtualShadowMapComposePagesPass::Declare(o
 
 VirtualShadowMapComposePagesFrame VirtualShadowMapComposePagesPass::Prepare(
     const VirtualShadowMapComposePagesBindings&, const org::PassPrepareContext&) const {
-    const auto config = vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services));
+    const auto config = org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services));
     return {config.pageTableResolution, config.maxPhysicalPages, config.physicalAtlasPagesWide};
 }
 
@@ -58,4 +58,4 @@ void VirtualShadowMapComposePagesPass::Record(const VirtualShadowMapComposePages
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, frame.maxPhysicalPages);
 }
 
-} // namespace vsm
+} // namespace org::vsm

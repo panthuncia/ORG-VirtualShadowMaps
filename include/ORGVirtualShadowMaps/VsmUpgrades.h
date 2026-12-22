@@ -7,7 +7,7 @@
 
 namespace org { class Buffer; }
 
-namespace vsm {
+namespace org::vsm {
 
 // Page upgrade requests a geometry system publishes when finer geometry becomes resident (CLod streaming), so that the pages
 // it covers are admitted and drawn again. A published CPU-written range stays unavailable to its producer while queued,
@@ -20,4 +20,4 @@ struct UpgradeWork {
 // The queue the VSM's admission drains each frame. Copies share one queue.
 using UpgradeQueue = org::runtime::FrameWorkQueue<UpgradeWork>;
 
-} // namespace vsm
+} // namespace org::vsm

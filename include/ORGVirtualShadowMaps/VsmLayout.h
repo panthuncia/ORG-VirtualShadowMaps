@@ -10,9 +10,11 @@
 
 #include <DirectXMath.h>
 
-#include "VSM/VsmTypes.h"
+#include "ORGVirtualShadowMaps/VsmTypes.h"
 
-inline constexpr uint32_t VsmMaxSupportedClipmapCount = vsm::kMaxDirectionalClipmapCount;
+namespace org::vsm {
+
+inline constexpr uint32_t VsmMaxSupportedClipmapCount = org::vsm::kMaxDirectionalClipmapCount;
 inline constexpr uint32_t VsmDefaultClipmapCount = 22u;
 // Page-table slices; mirrors vsmClipmap.hlsli. The sun's clip i is slice i. Each spot or point light face
 // owns two more after them: mip 0 fills the first, mips 1-7 are packed into the second.
@@ -23,7 +25,7 @@ inline constexpr uint32_t VsmFirstLocalSlice = VsmMaxSupportedClipmapCount;
 inline constexpr uint32_t VsmMaxSliceCount =
     VsmMaxSupportedClipmapCount + VsmMaxLocalFaceCount * VsmLocalSlicesPerFace;
 inline constexpr uint32_t VsmInvalidSlice = VsmMaxSliceCount;
-// Vsm::ViewSlices holds, per camera buffer index, the first slice that camera renders (VsmInvalidSlice for none). A
+// org::vsm::res::ViewSlices holds, per camera buffer index, the first slice that camera renders (VsmInvalidSlice for none). A
 // shadow view with a camera buffer index at or past VsmMaxViewRowCount renders nothing.
 inline constexpr uint32_t VsmMaxViewRowCount = 512u;
 inline constexpr uint32_t VsmPhysicalPageSize = 128u;
@@ -330,7 +332,7 @@ static_assert(
     VsmMaxSliceCount < (1u << 8u),
     "Packed VSM predicted pages reserve 8 bits for slice indices");
 
-// Vsm::ClipmapInfo, one row per page table slice (VsmMaxSliceCount). The page table and virtual resolutions are fixed
+// org::vsm::res::ClipmapInfo, one row per page table slice (VsmMaxSliceCount). The page table and virtual resolutions are fixed
 // (VsmFixedVirtualPageCountPerAxis pages of VsmPhysicalPageSize texels); the atlas width is the physical page texture's.
 struct VsmClipmapInfo
 {
@@ -372,12 +374,12 @@ struct VsmMainCameraInfo
 
 static_assert(sizeof(VsmMainCameraInfo) == 528u, "VsmMainCameraInfo size must match HLSL");
 
-// Vsm::Frame, a constant buffer: the frame as the VSM sees it. The setup pass uploads it each frame from the host's
-// vsm::Frame and the resolution settings; the VSM's passes and its receivers read the frame only through it, never through
+// org::vsm::res::Frame, a constant buffer: the frame as the VSM sees it. The setup pass uploads it each frame from the host's
+// org::vsm::Frame and the resolution settings; the VSM's passes and its receivers read the frame only through it, never through
 // the host's frame constants.
 struct VsmFrameInfo
 {
-    // The host's frame index (vsm::Frame::frameIndex), increasing by one per frame.
+    // The host's frame index (org::vsm::Frame::frameIndex), increasing by one per frame.
     uint32_t frameIndex = 0u;
     // The sun's active clipmaps (at most VsmMaxSupportedClipmapCount); 0 without a shadowed sun.
     uint32_t directionalClipmapCount = 0u;
@@ -390,11 +392,11 @@ struct VsmFrameInfo
     // The configured directional LOD bias. The setup shader may raise it under page pressure; the bias it applied is
     // VsmStats::effectiveDirectionalLodBias (and each directional clipmap row's directionalLodBias).
     float directionalLodBias = VsmDefaultDirectionalLodBias;
-    // The primary view's render size (vsm::Frame) and its camera's near plane.
+    // The primary view's render size (org::vsm::Frame) and its camera's near plane.
     uint32_t renderWidth = 0u;
     uint32_t renderHeight = 0u;
     float primaryZNear = 0.0f;
-    // The receiver's settings (vsm::ReceiverSettings, VSM/VsmSettings.h), as the setup read them for the frame.
+    // The receiver's settings (org::vsm::ReceiverSettings, ORGVirtualShadowMaps/VsmSettings.h), as the setup read them for the frame.
     uint32_t smrtRayCount = 0u;
     uint32_t smrtSamplesPerRay = 0u;
     float smrtMaxRayAngleFromLightDegrees = 0.0f;
@@ -416,7 +418,7 @@ struct VsmFrameInfo
 
 static_assert(sizeof(VsmFrameInfo) == 640u, "VsmFrameInfo size must match HLSL");
 
-// Vsm::SliceCameras, one per page table slice (VsmMaxSliceCount): the camera that renders the slice, which the setup pass
+// org::vsm::res::SliceCameras, one per page table slice (VsmMaxSliceCount): the camera that renders the slice, which the setup pass
 // uploads from the host's views. Both slices of a local face hold that face's camera; an unused slice is all zero. The
 // projection is unjittered.
 struct VsmSliceCamera
@@ -538,7 +540,7 @@ struct VsmPhysicalPageMeta
 
 static_assert(sizeof(VsmPhysicalPageMeta) == 16u, "VsmPhysicalPageMeta size must match HLSL");
 
-// Vsm::PhysicalPageInfo, one per physical page: its owner and state, and for a directional page the slice camera's view
+// org::vsm::res::PhysicalPageInfo, one per physical page: its owner and state, and for a directional page the slice camera's view
 // translation (xyz) and the absolute page tag (w, as float bits) its texels were rendered with.
 struct VsmPhysicalPageInfo
 {
@@ -706,7 +708,6 @@ inline float VsmAutomaticDirectionalLodBiasFromBudget(uint32_t maxPhysicalPages,
     return pressureRatio > 1.0f ? (std::log2(pressureRatio) * positiveScale) : 0.0f;
 }
 
-namespace vsm {
 
 // Indirect dispatch arguments the VSM builds for its own count-driven passes (VsmDispatchIndirectCommand in HLSL).
 struct DispatchIndirectCommand {
@@ -752,7 +753,6 @@ inline VsmResolutionConfig ResolveResolutionConfig(const ResolutionSettings& set
         ConfiguredBackingResolution(settings));
 }
 
-} // namespace vsm
 
 // The slices the page table uses with this many local light faces holding slices: the directional clipmaps' and the faces'.
 // Slice passes dispatch over this rather than every slice the page table has room for.
@@ -761,3 +761,5 @@ inline constexpr uint32_t VsmActiveSliceCount(uint32_t activeLocalFaceCount) noe
         (activeLocalFaceCount < VsmMaxLocalFaceCount ? activeLocalFaceCount : VsmMaxLocalFaceCount) *
             VsmLocalSlicesPerFace;
 }
+
+} // namespace org::vsm

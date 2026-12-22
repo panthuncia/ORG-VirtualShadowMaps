@@ -1,7 +1,7 @@
 #pragma once
 
 // The virtual shadow map library's plain types: its limits, caster mobility, invalidations, and the configuration and frame
-// state writers read (vsm::State). No graph or GPU types, so any code may include it.
+// state writers read (org::vsm::State). No graph or GPU types, so any code may include it.
 
 #include <array>
 #include <atomic>
@@ -10,7 +10,7 @@
 #include <mutex>
 #include <vector>
 
-namespace vsm {
+namespace org::vsm {
 
 // The sun's clipmap levels the page table has room for. A writer sizes per-clipmap arrays with it.
 inline constexpr uint32_t kMaxDirectionalClipmapCount = 22u;
@@ -120,4 +120,4 @@ private:
     std::atomic<bool> m_feedbackRecoveryRequest{false};
 };
 
-} // namespace vsm
+} // namespace org::vsm

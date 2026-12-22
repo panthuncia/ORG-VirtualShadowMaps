@@ -2,12 +2,12 @@
 
 #include <string_view>
 
-#include "VSM/VsmWriter.h"
+#include "ORGVirtualShadowMaps/VsmWriter.h"
 
 // The names the virtual shadow map goes by in a host's graph: its passes ("Vsm::*"), the passes behind its anchors, and the
 // logical names of the resources writers and receivers read ("Vsm::*", in C++ and in shaders' ResourceDescriptorIndex). A host
 // maps the logical names to its own through org::ModuleBindings.
-namespace vsm {
+namespace org::vsm {
 
 	// The prefix the VSM's shaders are named and included under: its shader root.
 	inline constexpr std::string_view kShaderPrefix = "VsmShaders/";
@@ -28,10 +28,10 @@ namespace vsm {
 		return {};
 	}
 
-} // namespace vsm
+} // namespace org::vsm
 
 // The VSM's resources by logical name.
-namespace Vsm {
+namespace org::vsm::res {
 	inline constexpr std::string_view ClipmapInfo = "Vsm::ClipmapInfo";
 	inline constexpr std::string_view PhysicalPages = "Vsm::PhysicalPages";
 	inline constexpr std::string_view PageTable = "Vsm::PageTable";
@@ -45,11 +45,11 @@ namespace Vsm {
 	inline constexpr std::string_view SliceCameras = "Vsm::SliceCameras";
 	// The first slice each camera buffer index renders, or VsmInvalidSlice (uint, VsmMaxViewRowCount of them).
 	inline constexpr std::string_view ViewSlices = "Vsm::ViewSlices";
-} // namespace Vsm
+} // namespace org::vsm::res
 
-// What the VSM's page management reads from the host's views (the rest of the frame comes in vsm::Frame) (the VSM host view interface,
+// What the VSM's page management reads from the host's views (the rest of the frame comes in org::vsm::Frame) (the VSM host view interface,
 // shaders/host/vsm/vsm_view.hlsli). A host binds each to its own resource through org::ModuleBindings.
-namespace VsmIn::View {
+namespace org::vsm::in::view {
 	// The primary view's linear depth, which page marking reads.
 	inline constexpr std::string_view PrimaryLinearDepth = "VsmIn::View::PrimaryLinearDepth";
-} // namespace VsmIn::View
+} // namespace org::vsm::in::view

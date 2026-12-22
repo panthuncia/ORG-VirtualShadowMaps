@@ -1,4 +1,4 @@
-#include "VSM/VsmAtlas.h"
+#include "ORGVirtualShadowMaps/VsmAtlas.h"
 
 #include <algorithm>
 #include <string>
@@ -10,10 +10,10 @@
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 
-#include "VSM/VsmLayout.h"
-#include "VSM/VsmServices.h"
+#include "ORGVirtualShadowMaps/VsmLayout.h"
+#include "ORGVirtualShadowMaps/VsmServices.h"
 
-namespace vsm {
+namespace org::vsm {
 
 namespace {
 
@@ -229,4 +229,4 @@ org::TextureDescription DirtyHierarchyDescription()
     return desc;
 }
 
-} // namespace vsm
+} // namespace org::vsm

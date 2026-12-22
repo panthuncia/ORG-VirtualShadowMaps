@@ -1,19 +1,19 @@
 #include "PageManagement/VirtualShadowMapAllocatePagesPass.h"
 #include "Render/PassBuilders.h"
 
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
-#include <VSM/RootConstants/vsmAllocateRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmAllocateRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapAllocatePagesPass::VirtualShadowMapAllocatePagesPass(
-    vsm::Services services,
+    org::vsm::Services services,
     std::shared_ptr<org::Buffer> allocationRequestsBuffer,
     std::shared_ptr<org::Buffer> allocationCountBuffer,
     std::shared_ptr<org::Buffer> indirectArgsBuffer,
@@ -43,10 +43,10 @@ VirtualShadowMapAllocatePagesPass::VirtualShadowMapAllocatePagesPass(
 VirtualShadowMapAllocatePagesBindings VirtualShadowMapAllocatePagesPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    builder.ConstantBuffer(Vsm::Frame);
+    builder.ConstantBuffer(org::vsm::res::Frame);
     org::modules::CommandSignatureDesc signature;
     signature.args = {{.kind = rhi::IndirectArgKind::Dispatch}};
-    signature.byteStride = sizeof(vsm::DispatchIndirectCommand);
+    signature.byteStride = sizeof(org::vsm::DispatchIndirectCommand);
     signature.name = "CLod.VirtualShadow.AllocatePages.Signature";
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
                 L"VsmAllocatePagesCSMain", "CLod.VirtualShadow.AllocatePages.PSO")),
@@ -60,7 +60,7 @@ VirtualShadowMapAllocatePagesBindings VirtualShadowMapAllocatePagesPass::Declare
 
 VirtualShadowMapAllocatePagesFrame VirtualShadowMapAllocatePagesPass::Prepare(
     const VirtualShadowMapAllocatePagesBindings&, const org::PassPrepareContext&) const {
-    const auto config = vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services));
+    const auto config = org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services));
     return {config.pageTableResolution, config.maxPhysicalPages,
         static_cast<uint32_t>(m_services.GetInt(VsmDirectionalPageRenderBudgetSettingName))};
 }
@@ -86,4 +86,4 @@ void VirtualShadowMapAllocatePagesPass::Record(const VirtualShadowMapAllocatePag
         bindings.indirectArgs);
 }
 
-} // namespace vsm
+} // namespace org::vsm

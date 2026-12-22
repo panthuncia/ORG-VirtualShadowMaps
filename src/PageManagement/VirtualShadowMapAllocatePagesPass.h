@@ -1,6 +1,6 @@
 #pragma once
 
-#include <VSM/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
 #include <memory>
 
 #include <rhi.h>
@@ -12,7 +12,7 @@
 namespace org { class Buffer; }
 namespace org { class PixelBuffer; }
 
-namespace vsm {
+namespace org::vsm {
 
 struct VirtualShadowMapAllocatePagesBindings {
     org::modules::ModulePipeline pipeline;
@@ -32,7 +32,7 @@ class VirtualShadowMapAllocatePagesPass final : public org::TypedRenderGraphPass
     VirtualShadowMapAllocatePagesFrame, VirtualShadowMapAllocatePagesBindings> {
 public:
     VirtualShadowMapAllocatePagesPass(
-        vsm::Services services,
+        org::vsm::Services services,
         std::shared_ptr<org::Buffer> allocationRequestsBuffer,
         std::shared_ptr<org::Buffer> allocationCountBuffer,
         std::shared_ptr<org::Buffer> indirectArgsBuffer,
@@ -52,7 +52,7 @@ public:
         const VirtualShadowMapAllocatePagesFrame&, org::PassRecordContext&);
 
 private:
-    vsm::Services m_services;
+    org::vsm::Services m_services;
     std::shared_ptr<org::Buffer> m_allocationRequestsBuffer;
     std::shared_ptr<org::Buffer> m_allocationCountBuffer;
     std::shared_ptr<org::Buffer> m_indirectArgsBuffer;
@@ -66,4 +66,4 @@ private:
     std::shared_ptr<org::Buffer> m_statsBuffer;
 };
 
-} // namespace vsm
+} // namespace org::vsm

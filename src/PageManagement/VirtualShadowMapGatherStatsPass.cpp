@@ -2,20 +2,20 @@
 #include "Render/PassBuilders.h"
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 
-#include <VSM/RootConstants/vsmGatherStatsRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmGatherStatsRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapGatherStatsPass::VirtualShadowMapGatherStatsPass(
-    vsm::Services services,
-    std::shared_ptr<vsm::State> state,
+    org::vsm::Services services,
+    std::shared_ptr<org::vsm::State> state,
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
     std::shared_ptr<org::Buffer> allocationCountBuffer,
     std::shared_ptr<org::Buffer> allocationIndirectArgsBuffer,
@@ -40,7 +40,7 @@ VirtualShadowMapGatherStatsPass::VirtualShadowMapGatherStatsPass(
 VirtualShadowMapGatherStatsBindings VirtualShadowMapGatherStatsPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    builder.ConstantBuffer(Vsm::Frame);
+    builder.ConstantBuffer(org::vsm::res::Frame);
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
                 L"VsmGatherStatsCSMain", "CLod.VirtualShadow.GatherStats.PSO")),
         builder.ShaderResource(m_pageTableTexture, {static_cast<uint32_t>(org::SRVViewType::Texture2DArrayFull)}), builder.ShaderResource(m_allocationCountBuffer),
@@ -53,7 +53,7 @@ void VirtualShadowMapGatherStatsPass::Initialize() {}
 
 VirtualShadowMapGatherStatsFrame VirtualShadowMapGatherStatsPass::Prepare(
     const VirtualShadowMapGatherStatsBindings&, const org::PassPrepareContext&) const {
-    return {vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services)).pageTableResolution,
+    return {org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services)).pageTableResolution,
         VsmActiveSliceCount(m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed))};
 }
 
@@ -77,4 +77,4 @@ void VirtualShadowMapGatherStatsPass::Record(const VirtualShadowMapGatherStatsBi
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, groups, groups, sliceCount);
 }
 
-} // namespace vsm
+} // namespace org::vsm

@@ -2,19 +2,19 @@
 #include "Render/PassBuilders.h"
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
-#include <VSM/RootConstants/vsmDirtyHierarchyRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmDirtyHierarchyRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapDirtyHierarchyPass::VirtualShadowMapDirtyHierarchyPass(
-    vsm::Services services,
-    std::shared_ptr<vsm::State> state,
+    org::vsm::Services services,
+    std::shared_ptr<org::vsm::State> state,
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
     std::shared_ptr<org::PixelBuffer> dirtyHierarchyTexture,
     std::shared_ptr<org::Buffer> clipmapInfoBuffer)
@@ -29,7 +29,7 @@ VirtualShadowMapDirtyHierarchyPass::VirtualShadowMapDirtyHierarchyPass(
 VirtualShadowMapDirtyHierarchyBindings VirtualShadowMapDirtyHierarchyPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    builder.ConstantBuffer(Vsm::Frame);
+    builder.ConstantBuffer(org::vsm::res::Frame);
     std::vector<org::UavView> mipViews;
     for (uint32_t mip = 0; mip < m_dirtyHierarchyTexture->GetMipLevels(); ++mip)
         mipViews.push_back({static_cast<uint32_t>(org::UAVViewType::Texture2DArrayFull), mip});
@@ -44,7 +44,7 @@ VirtualShadowMapDirtyHierarchyBindings VirtualShadowMapDirtyHierarchyPass::Decla
 
 VirtualShadowMapDirtyHierarchyFrame VirtualShadowMapDirtyHierarchyPass::Prepare(
     const VirtualShadowMapDirtyHierarchyBindings&, const org::PassPrepareContext&) const {
-    return {vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services)).pageTableResolution,
+    return {org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services)).pageTableResolution,
         VsmActiveSliceCount(m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed))};
 }
 
@@ -73,4 +73,4 @@ void VirtualShadowMapDirtyHierarchyPass::Record(const VirtualShadowMapDirtyHiera
     }
 }
 
-} // namespace vsm
+} // namespace org::vsm

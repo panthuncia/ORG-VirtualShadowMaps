@@ -144,7 +144,7 @@ VsmMainCameraInfo VsmMarkDepthCamera(VsmMainCameraInfo camera)
     return result;
 }
 
-// Vsm::Frame (VsmFrameInfo in VSM/VsmLayout.h): the frame as the VSM sees it, a constant buffer the setup pass uploads.
+// Vsm::Frame (VsmFrameInfo in ORGVirtualShadowMaps/VsmLayout.h): the frame as the VSM sees it, a constant buffer the setup pass uploads.
 struct VsmFrameInfo
 {
     uint frameIndex;
@@ -159,7 +159,7 @@ struct VsmFrameInfo
     uint renderWidth;  // the primary view's render size
     uint renderHeight;
     float primaryZNear;
-    // The receiver's settings (VSM/VsmSettings.h): SMRT, then the adaptive receiver trace.
+    // The receiver's settings (ORGVirtualShadowMaps/VsmSettings.h): SMRT, then the adaptive receiver trace.
     uint smrtRayCount;
     uint smrtSamplesPerRay;
     float smrtMaxRayAngleFromLightDegrees;

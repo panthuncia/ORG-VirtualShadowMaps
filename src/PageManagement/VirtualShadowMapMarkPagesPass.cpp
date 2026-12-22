@@ -6,19 +6,19 @@
 #include <stdexcept>
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmNames.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 #include "Resources/Buffers/Buffer.h"
-#include <VSM/RootConstants/vsmClearUintBufferRootConstants.h>
-#include <VSM/RootConstants/vsmMarkBlocksRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmClearUintBufferRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmMarkBlocksRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapMarkPagesPass::VirtualShadowMapMarkPagesPass(
-    vsm::Services services,
-    std::shared_ptr<vsm::State> state,
+    org::vsm::Services services,
+    std::shared_ptr<org::vsm::State> state,
     std::shared_ptr<org::Buffer> tileWorkBuffer,
     std::shared_ptr<org::Buffer> tileCountBuffer,
     std::shared_ptr<org::Buffer> indirectArgsBuffer,
@@ -44,12 +44,12 @@ VirtualShadowMapMarkPagesBindings VirtualShadowMapMarkPagesPass::Declare(org::Pa
 {
     declaration.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
     auto* builder = &declaration;
-    builder->ConstantBuffer(Vsm::Frame);
+    builder->ConstantBuffer(org::vsm::res::Frame);
     // Local light faces' slice rows and cameras.
-    builder->ShaderResource(Vsm::SliceCameras);
+    builder->ShaderResource(org::vsm::res::SliceCameras);
     org::modules::CommandSignatureDesc signature;
     signature.args = {{.kind = rhi::IndirectArgKind::Dispatch}};
-    signature.byteStride = sizeof(vsm::DispatchIndirectCommand);
+    signature.byteStride = sizeof(org::vsm::DispatchIndirectCommand);
     signature.name = "CLod.VirtualShadow.MarkPages.Signature";
     VirtualShadowMapMarkPagesBindings bindings{
         m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
@@ -60,7 +60,7 @@ VirtualShadowMapMarkPagesBindings VirtualShadowMapMarkPagesPass::Declare(org::Pa
             L"VsmClearUint2BufferCSMain", "CLod.VirtualShadow.ReceiverMask.ClearUint2.PSO")),
         m_services.Pipelines().DeclareCommandSignature(signature),
         builder->ShaderResource(m_tileWorkBuffer), builder->ShaderResource(m_tileCountBuffer),
-        builder->IndirectArguments(m_indirectArgsBuffer), builder->ShaderResource(Vsm::ClipmapInfo),
+        builder->IndirectArguments(m_indirectArgsBuffer), builder->ShaderResource(org::vsm::res::ClipmapInfo),
         builder->UnorderedAccess(m_markedBlocksMaskBuffer), builder->UnorderedAccess(m_markedBlocksListBuffer),
         builder->UnorderedAccess(m_markedBlocksCountBuffer), {}};
     if (m_receiverSubpageMaskBuffer) {
@@ -73,7 +73,7 @@ VirtualShadowMapMarkPagesBindings VirtualShadowMapMarkPagesPass::Declare(org::Pa
 
 void VirtualShadowMapMarkPagesPass::Update(const org::UpdateExecutionContext& executionContext)
 {
-    const auto frame = vsm::ReadFrame(executionContext.hostData);
+    const auto frame = org::vsm::ReadFrame(executionContext.hostData);
     m_activeClipmapCount = (std::min)(frame ? frame->directionalClipmapCount : 0u, VsmMaxSupportedClipmapCount);
     m_receiverSubpageMode = m_receiverSubpageMaskBuffer ? m_maskReceiverSubpageMode : VsmReceiverSubpageModeOff;
 }
@@ -81,7 +81,7 @@ void VirtualShadowMapMarkPagesPass::Update(const org::UpdateExecutionContext& ex
 VirtualShadowMarkFrameData VirtualShadowMapMarkPagesPass::Prepare(
     const VirtualShadowMapMarkPagesBindings& bindings, const org::PassPrepareContext& preparation) const
 {
-    const auto frame = vsm::ReadFrame(preparation.preparationData);
+    const auto frame = org::vsm::ReadFrame(preparation.preparationData);
     const uint32_t width = frame ? frame->renderWidth : 0u;
     const uint32_t height = frame ? frame->renderHeight : 0u;
     if (m_receiverSubpageMode != VsmReceiverSubpageModeOff && !bindings.receiverMask)
@@ -143,4 +143,4 @@ void VirtualShadowMapMarkPagesPass::Record(const VirtualShadowMapMarkPagesBindin
     org::modules::record::DispatchComputeIndirect(recording, bindings.markPipeline, mark, bindings.commandSignature, bindings.indirectArgs);
 }
 
-} // namespace vsm
+} // namespace org::vsm

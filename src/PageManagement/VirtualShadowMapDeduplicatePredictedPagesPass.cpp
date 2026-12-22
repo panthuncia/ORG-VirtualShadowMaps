@@ -1,21 +1,21 @@
 #include "PageManagement/VirtualShadowMapDeduplicatePredictedPagesPass.h"
 #include "Render/PassBuilders.h"
 
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 
-#include <VSM/RootConstants/vsmDeduplicatePredictedPagesRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmDeduplicatePredictedPagesRootConstants.h>
 #include "Render/ShaderAPI.h"
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapDeduplicatePredictedPagesPass::VirtualShadowMapDeduplicatePredictedPagesPass(
-    vsm::Services services,
+    org::vsm::Services services,
     std::shared_ptr<org::Buffer> predictiveRawPagesBuffer,
     std::shared_ptr<org::Buffer> predictiveRawPageCountBuffer,
     std::shared_ptr<org::Buffer> predictedScratchBitsetBuffer,
@@ -43,7 +43,7 @@ VirtualShadowMapDeduplicatePredictedPagesPass::VirtualShadowMapDeduplicatePredic
 VirtualShadowMapDeduplicatePredictedPagesBindings VirtualShadowMapDeduplicatePredictedPagesPass::Declare(org::PassBuilder& declaration)
 {
     declaration.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    declaration.ConstantBuffer(Vsm::Frame);
+    declaration.ConstantBuffer(org::vsm::res::Frame);
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
                 L"VsmClearPredictedPageDedupStateCSMain", "CLod.VirtualShadow.ClearPredictedPageDedupState.PSO")),
         m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
@@ -77,4 +77,4 @@ void VirtualShadowMapDeduplicatePredictedPagesPass::Record(const VirtualShadowMa
     recording.UavBarrier();
 }
 
-} // namespace vsm
+} // namespace org::vsm

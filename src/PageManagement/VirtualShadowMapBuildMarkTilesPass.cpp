@@ -1,19 +1,19 @@
 #include "PageManagement/VirtualShadowMapBuildMarkTilesPass.h"
 #include "Render/PassBuilders.h"
 
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 #include "Render/Runtime/UploadTypes.h"
 #include "Resources/Buffers/Buffer.h"
-#include <VSM/RootConstants/vsmBuildMarkTilesRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmBuildMarkTilesRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapBuildMarkTilesPass::VirtualShadowMapBuildMarkTilesPass(
-    vsm::Services services,
+    org::vsm::Services services,
     std::shared_ptr<org::Buffer> tileWorkBuffer,
     std::shared_ptr<org::Buffer> tileCountBuffer)
     : m_services(services)
@@ -25,7 +25,7 @@ VirtualShadowMapBuildMarkTilesPass::VirtualShadowMapBuildMarkTilesPass(
 VirtualShadowMapBuildMarkTilesBindings VirtualShadowMapBuildMarkTilesPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    builder.ShaderResource(Subresources(VsmIn::View::PrimaryLinearDepth, org::Mip{ 0, 1 }));
+    builder.ShaderResource(Subresources(org::vsm::in::view::PrimaryLinearDepth, org::Mip{ 0, 1 }));
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
                 L"VsmBuildMarkTilesCSMain", "CLod.VirtualShadow.BuildMarkTiles.PSO")),
         builder.UnorderedAccess(m_tileWorkBuffer), builder.UnorderedAccess(m_tileCountBuffer)};
@@ -42,7 +42,7 @@ void VirtualShadowMapBuildMarkTilesPass::Update(const org::UpdateExecutionContex
 
 VirtualShadowMapBuildMarkTilesFrame VirtualShadowMapBuildMarkTilesPass::Prepare(
     const VirtualShadowMapBuildMarkTilesBindings&, const org::PassPrepareContext& preparation) const {
-    const auto frame = vsm::ReadFrame(preparation.preparationData);
+    const auto frame = org::vsm::ReadFrame(preparation.preparationData);
     if (!frame) return {};
     return {frame->renderWidth, frame->renderHeight};
 }
@@ -62,4 +62,4 @@ void VirtualShadowMapBuildMarkTilesPass::Record(const VirtualShadowMapBuildMarkT
         (frame.screenHeight + VsmMarkTileSize - 1u) / VsmMarkTileSize);
 }
 
-} // namespace vsm
+} // namespace org::vsm

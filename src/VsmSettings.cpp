@@ -1,15 +1,15 @@
-#include <VSM/VsmSettings.h>
+#include <ORGVirtualShadowMaps/VsmSettings.h>
 
 #include <algorithm>
 
 #include <spdlog/spdlog.h>
 
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmLightDirection.h>
-#include <VSM/VsmServices.h>
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmLightDirection.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 
-namespace vsm {
+namespace org::vsm {
 
 namespace {
 
@@ -137,4 +137,4 @@ ReceiverSettings ReadReceiverSettings(const Services& services)
     return result;
 }
 
-} // namespace vsm
+} // namespace org::vsm

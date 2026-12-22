@@ -12,7 +12,7 @@
 // still with HoldShadowDirection and builds the light's clipmap cameras from the result; its shading and ray traced shadows
 // keep the light's true direction. A host that does not hold gets correct shadows, rendered again on every frame the light
 // turns. Pure functions over state the caller owns; no locking.
-namespace vsm {
+namespace org::vsm {
 
 // The largest step HoldShadowDirection takes, in degrees: beyond it the shadows would visibly disagree with the shading.
 inline constexpr float kMaxLightStepDegrees = 10.0f;
@@ -70,4 +70,4 @@ private:
     bool m_valid = false;
 };
 
-} // namespace vsm
+} // namespace org::vsm

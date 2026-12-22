@@ -1,4 +1,4 @@
-#include <VSM/VsmExtension.h>
+#include <ORGVirtualShadowMaps/VsmExtension.h>
 
 #include <algorithm>
 #include <stdexcept>
@@ -7,14 +7,14 @@
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
 
-#include <VSM/VsmAtlas.h>
-#include <VSM/VsmManifest.h>
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmAtlas.h>
+#include <ORGVirtualShadowMaps/VsmManifest.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmServices.h>
-#include <VSM/VsmSettingNames.h>
-#include <VSM/VsmSettings.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmSettings.h>
 #include "Render/MemoryIntrospectionAPI.h"
 #include "Render/RenderGraph/RenderGraph.h"
 #include "Resources/Buffers/Buffer.h"
@@ -38,13 +38,13 @@
 #include "PageManagement/VirtualShadowMapResolveMarkedBlocksPass.h"
 #include "PageManagement/VirtualShadowMapSetupPass.h"
 
-namespace vsm {
+namespace org::vsm {
 
 namespace {
 
 std::string PassName(std::string_view suffix)
 {
-    return std::string(vsm::kPassPrefix) + std::string(suffix);
+    return std::string(org::vsm::kPassPrefix) + std::string(suffix);
 }
 
 std::string ResourceName(std::string_view suffix)
@@ -68,23 +68,23 @@ org::ExternalInsertPoint MakeShadowTailInsertPoint(const std::string& afterPassN
 
 namespace {
 
-vsm::Services ServicesOf(const vsm::BuildOptions& options)
+org::vsm::Services ServicesOf(const org::vsm::BuildOptions& options)
 {
     if (!options.host) throw std::invalid_argument("vsm::BuildOptions::host is required");
-    vsm::Services services = vsm::Services::FromHost(*options.host);
-    org::modules::RegisterModuleShaderRoot(services.Pipelines(), vsm::kShaderPrefix, options.shaderDirectory, { "Vsm::" });
+    org::vsm::Services services = org::vsm::Services::FromHost(*options.host);
+    org::modules::RegisterModuleShaderRoot(services.Pipelines(), org::vsm::kShaderPrefix, options.shaderDirectory, { "Vsm::" });
     return services;
 }
 
 } // namespace
 
-Build::Build(vsm::BuildOptions options)
+Build::Build(org::vsm::BuildOptions options)
     : m_options(std::move(options))
     , m_services(ServicesOf(m_options))
-    , m_state(m_options.state ? m_options.state : std::make_shared<vsm::State>())
+    , m_state(m_options.state ? m_options.state : std::make_shared<org::vsm::State>())
 {
     // The VSM's own settings (a host that registered them already keeps their values).
-    vsm::RegisterSettings(m_services);
+    org::vsm::RegisterSettings(m_services);
 }
 
 const FrameResources& Build::Resources()
@@ -93,22 +93,22 @@ const FrameResources& Build::Resources()
     return m_resources;
 }
 
-vsm::Anchors Build::Anchors()
+org::vsm::Anchors Build::Anchors()
 {
     // Writers prepare after the wrapped pages are freed, draw once the pages are allocated, cleared and their active blocks
     // built (the prelude's last pass), and are done before the fallback pages are finalized; the compose ends the VSM's frame.
-    return vsm::Anchors{
-        .prepare = std::string(vsm::AnchorPassName(vsm::kAnchorPrepare)),
-        .rasterBegin = std::string(vsm::AnchorPassName(vsm::kAnchorRasterBegin)),
-        .rasterEnd = std::string(vsm::AnchorPassName(vsm::kAnchorRasterEnd)),
-        .finalize = std::string(vsm::AnchorPassName(vsm::kAnchorFinalize)),
+    return org::vsm::Anchors{
+        .prepare = std::string(org::vsm::AnchorPassName(org::vsm::kAnchorPrepare)),
+        .rasterBegin = std::string(org::vsm::AnchorPassName(org::vsm::kAnchorRasterBegin)),
+        .rasterEnd = std::string(org::vsm::AnchorPassName(org::vsm::kAnchorRasterEnd)),
+        .finalize = std::string(org::vsm::AnchorPassName(org::vsm::kAnchorFinalize)),
     };
 }
 
-vsm::WriterContext Build::MakeWriterContext()
+org::vsm::WriterContext Build::MakeWriterContext()
 {
     const auto& resources = Resources();
-    vsm::WriterContext context{};
+    org::vsm::WriterContext context{};
     context.pageTable = resources.pageTable;
     context.staticPhysicalPages = resources.staticPhysicalPages;
     context.dynamicPhysicalPages = resources.physicalPages;
@@ -132,13 +132,13 @@ bool Build::TakeResetRequest() noexcept
 
 void Build::MakeResources()
 {
-    const auto Publish = [this](vsm::DiagnosticBuffer buffer, const auto& resource) {
+    const auto Publish = [this](org::vsm::DiagnosticBuffer buffer, const auto& resource) {
         if (resource && m_options.publishResource) m_options.publishResource(resource, buffer);
     };
     auto& r = m_resources;
-    const vsm::ResolutionSettings resolutionSettings = vsm::ReadResolutionSettings(m_services);
-    r.backingResolution = vsm::ConfiguredBackingResolution(resolutionSettings);
-    r.maxPhysicalPageCount = vsm::ConfiguredMaxPhysicalPageCapacity(resolutionSettings);
+    const org::vsm::ResolutionSettings resolutionSettings = org::vsm::ReadResolutionSettings(m_services);
+    r.backingResolution = org::vsm::ConfiguredBackingResolution(resolutionSettings);
+    r.maxPhysicalPageCount = org::vsm::ConfiguredMaxPhysicalPageCapacity(resolutionSettings);
 
     const uint32_t maxShadowPhysicalPageCount = r.maxPhysicalPageCount;
     const uint32_t shadowAtlasPagesWide = VsmPhysicalAtlasPagesWideFromPhysicalPageCount(
@@ -160,7 +160,7 @@ void Build::MakeResources()
         shadowAtlasHeight,
         static_cast<double>(combinedAtlasBytes) / (1024.0 * 1024.0));
 
-    // The atlas is the renderer's (vsm::EnsureDirectionalAtlas, made for this build's settings): every graph binds the same one.
+    // The atlas is the renderer's (org::vsm::EnsureDirectionalAtlas, made for this build's settings): every graph binds the same one.
     // Without one that matches, this graph makes its own.
     const auto* atlas = m_options.directionalVsm.get();
     const bool atlasMatches = atlas && atlas->backingResolution == r.backingResolution &&
@@ -174,52 +174,52 @@ void Build::MakeResources()
         r.staticPhysicalPages = std::dynamic_pointer_cast<org::PixelBuffer>(atlas->staticPhysicalPages);
     }
     if (!r.pageTable) {
-        r.pageTable = org::PixelBuffer::CreateSharedUnmaterialized(vsm::PageTableDescription());
+        r.pageTable = org::PixelBuffer::CreateSharedUnmaterialized(org::vsm::PageTableDescription());
         r.pageTable->SetName(ResourceName("Page Table"));
     }
-    Publish(vsm::DiagnosticBuffer::None, r.pageTable);
+    Publish(org::vsm::DiagnosticBuffer::None, r.pageTable);
 
     if (!r.physicalPages) {
         r.physicalPages = org::PixelBuffer::CreateSharedUnmaterialized(
-            vsm::PhysicalPagesDescription(r.backingResolution, maxShadowPhysicalPageCount));
+            org::vsm::PhysicalPagesDescription(r.backingResolution, maxShadowPhysicalPageCount));
         r.physicalPages->SetName(ResourceName("Physical Pages"));
     }
-    Publish(vsm::DiagnosticBuffer::None, r.physicalPages);
+    Publish(org::vsm::DiagnosticBuffer::None, r.physicalPages);
 
     if (!r.staticPhysicalPages) {
         r.staticPhysicalPages = org::PixelBuffer::CreateSharedUnmaterialized(
-            vsm::PhysicalPagesDescription(r.backingResolution, maxShadowPhysicalPageCount));
+            org::vsm::PhysicalPagesDescription(r.backingResolution, maxShadowPhysicalPageCount));
         r.staticPhysicalPages->SetName(ResourceName("Static Physical Pages"));
     }
-    Publish(vsm::DiagnosticBuffer::None, r.staticPhysicalPages);
+    Publish(org::vsm::DiagnosticBuffer::None, r.staticPhysicalPages);
 
-    // The receiver-side buffers are the atlas's too (vsm::EnsureDirectionalAtlas), or this graph's own without one.
+    // The receiver-side buffers are the atlas's too (org::vsm::EnsureDirectionalAtlas), or this graph's own without one.
     const auto atlasBuffer = [&](const std::shared_ptr<org::Resource>& resource) {
         return atlasMatches ? std::dynamic_pointer_cast<org::Buffer>(resource) : nullptr;
     };
     r.pageMetadata = atlas ? atlasBuffer(atlas->pageMetadata) : nullptr;
     if (!r.pageMetadata) {
-        r.pageMetadata = vsm::MakeStructuredBuffer(
+        r.pageMetadata = org::vsm::MakeStructuredBuffer(
             maxShadowPhysicalPageCount, sizeof(VsmPhysicalPageInfo), true, false, false, false);
         r.pageMetadata->SetName(ResourceName("Physical Page Info Buffer"));
     }
-    Publish(vsm::DiagnosticBuffer::None, r.pageMetadata);
+    Publish(org::vsm::DiagnosticBuffer::None, r.pageMetadata);
 
-    r.writersIncomplete = vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
+    r.writersIncomplete = org::vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
     r.writersIncomplete->SetName(ResourceName("Writers Incomplete Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.writersIncomplete);
+    Publish(org::vsm::DiagnosticBuffer::None, r.writersIncomplete);
 
     // The upgrade upload slots are the atlas's too: CLod streaming maps them from its worker, and the same slots carry over
     // from one graph to the next. Streaming takes them through the build's binding at the attach
     // (RecordShadowStreamingResources).
-    if (atlas && atlas->upgradeUploadSlots.size() == vsm::UpgradeUploadSlotCount(m_services)) {
+    if (atlas && atlas->upgradeUploadSlots.size() == org::vsm::UpgradeUploadSlotCount(m_services)) {
         for (const auto& slot : atlas->upgradeUploadSlots) {
             if (auto buffer = std::dynamic_pointer_cast<org::Buffer>(slot)) r.upgradeUploadBuffers.push_back(std::move(buffer));
         }
     }
-    if (r.upgradeUploadBuffers.size() != vsm::UpgradeUploadSlotCount(m_services)) {
+    if (r.upgradeUploadBuffers.size() != org::vsm::UpgradeUploadSlotCount(m_services)) {
         r.upgradeUploadBuffers.clear();
-        for (uint32_t slotIndex = 0u; slotIndex < vsm::UpgradeUploadSlotCount(m_services); ++slotIndex) {
+        for (uint32_t slotIndex = 0u; slotIndex < org::vsm::UpgradeUploadSlotCount(m_services); ++slotIndex) {
             auto buffer = org::Buffer::CreateUnmaterializedStructuredBuffer(
                 rhi::ContentLifetime::Transient,
                 VsmMaxInvalidationInputs,
@@ -233,79 +233,79 @@ void Build::MakeResources()
         }
     }
     for (const auto& buffer : r.upgradeUploadBuffers) {
-        Publish(vsm::DiagnosticBuffer::None, buffer);
+        Publish(org::vsm::DiagnosticBuffer::None, buffer);
     }
 
-    r.predictiveCandidates = vsm::MakeStructuredBuffer(
+    r.predictiveCandidates = org::vsm::MakeStructuredBuffer(
         VsmPredictiveCandidateCapacity, sizeof(VsmPredictiveInvalidationCandidate), true, false, false);
     r.predictiveCandidates->SetName(ResourceName("Predictive Invalidation Candidates Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.predictiveCandidates);
+    Publish(org::vsm::DiagnosticBuffer::None, r.predictiveCandidates);
 
-    r.predictiveCandidateCount = vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
+    r.predictiveCandidateCount = org::vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
     r.predictiveCandidateCount->SetName(ResourceName("Predictive Invalidation Candidate Count Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.predictiveCandidateCount);
+    Publish(org::vsm::DiagnosticBuffer::None, r.predictiveCandidateCount);
 
-    r.predictiveRawPages = vsm::MakeStructuredBuffer(
+    r.predictiveRawPages = org::vsm::MakeStructuredBuffer(
         VsmPredictiveRawPageCapacity, sizeof(VsmPredictedRawPage), true, false, false);
     r.predictiveRawPages->SetName(ResourceName("Predictive Raw Pages Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.predictiveRawPages);
+    Publish(org::vsm::DiagnosticBuffer::None, r.predictiveRawPages);
 
-    r.predictiveRawPageCount = vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
+    r.predictiveRawPageCount = org::vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
     r.predictiveRawPageCount->SetName(ResourceName("Predictive Raw Page Count Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.predictiveRawPageCount);
+    Publish(org::vsm::DiagnosticBuffer::None, r.predictiveRawPageCount);
 
-    r.predictedScratchBitset = vsm::MakeStructuredBuffer(
+    r.predictedScratchBitset = org::vsm::MakeStructuredBuffer(
         VsmFallbackDependencyHashCapacity, sizeof(uint64_t), true, false, false, true);
     r.predictedScratchBitset->SetName(ResourceName("Predicted Invalidation Scratch Bitset Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.predictedScratchBitset);
+    Publish(org::vsm::DiagnosticBuffer::None, r.predictedScratchBitset);
 
-    r.predictedPages = vsm::MakeStructuredBuffer(
+    r.predictedPages = org::vsm::MakeStructuredBuffer(
         VsmPredictedPageListCapacity(), sizeof(VsmPredictedPage), true, false, false, false);
     r.predictedPages->SetName(ResourceName("Predicted Invalidation Pages Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.predictedPages);
+    Publish(org::vsm::DiagnosticBuffer::None, r.predictedPages);
 
-    r.predictedPageCount = vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false, false);
+    r.predictedPageCount = org::vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false, false);
     r.predictedPageCount->SetName(ResourceName("Predicted Invalidation Page Count Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.predictedPageCount);
+    Publish(org::vsm::DiagnosticBuffer::None, r.predictedPageCount);
 
-    r.allocationRequests = vsm::MakeStructuredBuffer(
+    r.allocationRequests = org::vsm::MakeStructuredBuffer(
         VsmMaxAllocationRequests, sizeof(VsmPageAllocationRequest), true, false, false, true);
     r.allocationRequests->SetName(ResourceName("Allocation Requests Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.allocationRequests);
+    Publish(org::vsm::DiagnosticBuffer::None, r.allocationRequests);
 
-    r.allocationCount = vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
+    r.allocationCount = org::vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
     r.allocationCount->SetName(ResourceName("Allocation Count Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.allocationCount);
+    Publish(org::vsm::DiagnosticBuffer::None, r.allocationCount);
 
-    r.allocationIndirectArgs = vsm::MakeStructuredBuffer(1, sizeof(vsm::DispatchIndirectCommand), true, false, false);
+    r.allocationIndirectArgs = org::vsm::MakeStructuredBuffer(1, sizeof(org::vsm::DispatchIndirectCommand), true, false, false);
     r.allocationIndirectArgs->SetName(ResourceName("Allocation Indirect Args Buffer"));
 
-    r.markTileWork = vsm::MakeStructuredBuffer(
+    r.markTileWork = org::vsm::MakeStructuredBuffer(
         VsmMaxMarkTileCount, sizeof(VsmMarkTileWorkItem), true, false, false, true);
     r.markTileWork->SetName(ResourceName("Mark Tile Work Buffer"));
 
-    r.markTileCount = vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
+    r.markTileCount = org::vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
     r.markTileCount->SetName(ResourceName("Mark Tile Count Buffer"));
 
-    r.markTileIndirectArgs = vsm::MakeStructuredBuffer(1, sizeof(vsm::DispatchIndirectCommand), true, false, false);
+    r.markTileIndirectArgs = org::vsm::MakeStructuredBuffer(1, sizeof(org::vsm::DispatchIndirectCommand), true, false, false);
     r.markTileIndirectArgs->SetName(ResourceName("Mark Tile Indirect Args Buffer"));
 
-    r.markedBlocksMask = vsm::MakeStructuredBuffer(
+    r.markedBlocksMask = org::vsm::MakeStructuredBuffer(
         VsmMaxMarkedBlockCount, sizeof(uint32_t), true, false, false, false);
     r.markedBlocksMask->SetName(ResourceName("Marked Blocks Mask Buffer"));
 
-    r.markedBlocksList = vsm::MakeStructuredBuffer(
+    r.markedBlocksList = org::vsm::MakeStructuredBuffer(
         VsmMaxMarkedBlockCount, sizeof(uint32_t), true, false, false, false);
     r.markedBlocksList->SetName(ResourceName("Marked Blocks List Buffer"));
 
-    r.markedBlocksCount = vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
+    r.markedBlocksCount = org::vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
     r.markedBlocksCount->SetName(ResourceName("Marked Blocks Count Buffer"));
 
     const uint32_t receiverSubpageMode = static_cast<uint32_t>(m_services.GetInt(
         VsmDirectionalReceiverSubpageModeSettingName));
     if (receiverSubpageMode == VsmReceiverSubpageMode4x4 ||
         receiverSubpageMode == VsmReceiverSubpageMode8x8) {
-        r.receiverSubpageMask = vsm::MakeStructuredBuffer(
+        r.receiverSubpageMask = org::vsm::MakeStructuredBuffer(
             VsmMaxReceiverPageCount,
             receiverSubpageMode == VsmReceiverSubpageMode8x8 ? sizeof(uint32_t) * 2u : sizeof(uint32_t),
             true,
@@ -316,72 +316,72 @@ void Build::MakeResources()
         r.receiverSubpageMode = receiverSubpageMode;
     }
 
-    r.activeBlockMetadata = vsm::MakeStructuredBuffer(
+    r.activeBlockMetadata = org::vsm::MakeStructuredBuffer(
         VsmMaxMarkedBlockCount, sizeof(uint32_t), true, false, false, false);
     r.activeBlockMetadata->SetName(ResourceName("Active Block Metadata Buffer"));
 
-    r.dynamicActiveBlockMetadata = vsm::MakeStructuredBuffer(
+    r.dynamicActiveBlockMetadata = org::vsm::MakeStructuredBuffer(
         VsmMaxMarkedBlockCount, sizeof(uint32_t), true, false, false, false);
     r.dynamicActiveBlockMetadata->SetName(ResourceName("Dynamic Active Block Metadata Buffer"));
 
-    r.freePhysicalPages = vsm::MakeStructuredBuffer(
+    r.freePhysicalPages = org::vsm::MakeStructuredBuffer(
         maxShadowPhysicalPageCount, sizeof(uint32_t), true, false, false, false);
     r.freePhysicalPages->SetName(ResourceName("Free Physical Pages Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.freePhysicalPages);
+    Publish(org::vsm::DiagnosticBuffer::None, r.freePhysicalPages);
 
-    r.reusablePhysicalPages = vsm::MakeStructuredBuffer(
+    r.reusablePhysicalPages = org::vsm::MakeStructuredBuffer(
         maxShadowPhysicalPageCount, sizeof(uint32_t), true, false, false, false);
     r.reusablePhysicalPages->SetName(ResourceName("Reusable Physical Pages Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.reusablePhysicalPages);
+    Publish(org::vsm::DiagnosticBuffer::None, r.reusablePhysicalPages);
 
-    r.pageListHeader = vsm::MakeStructuredBuffer(1, sizeof(VsmPageListHeader), true, false, false, false);
+    r.pageListHeader = org::vsm::MakeStructuredBuffer(1, sizeof(VsmPageListHeader), true, false, false, false);
     r.pageListHeader->SetName(ResourceName("Page List Header Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.pageListHeader);
+    Publish(org::vsm::DiagnosticBuffer::None, r.pageListHeader);
 
-    r.dirtyPageFlags = vsm::MakeStructuredBuffer(
+    r.dirtyPageFlags = org::vsm::MakeStructuredBuffer(
         VsmDirtyWordCount(maxShadowPhysicalPageCount), sizeof(uint32_t), true, false, false, false);
     r.dirtyPageFlags->SetName(ResourceName("Dirty Page Flags Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.dirtyPageFlags);
+    Publish(org::vsm::DiagnosticBuffer::None, r.dirtyPageFlags);
 
-    r.dirtyPageHierarchy = org::PixelBuffer::CreateSharedUnmaterialized(vsm::DirtyHierarchyDescription());
+    r.dirtyPageHierarchy = org::PixelBuffer::CreateSharedUnmaterialized(org::vsm::DirtyHierarchyDescription());
     r.dirtyPageHierarchy->SetName(ResourceName("Dirty Hierarchy"));
-    Publish(vsm::DiagnosticBuffer::None, r.dirtyPageHierarchy);
+    Publish(org::vsm::DiagnosticBuffer::None, r.dirtyPageHierarchy);
 
     // One row per slice.
     r.clipmapInfo = atlas ? atlasBuffer(atlas->clipmapInfo) : nullptr;
     if (!r.clipmapInfo) {
-        r.clipmapInfo = vsm::MakeStructuredBuffer(
+        r.clipmapInfo = org::vsm::MakeStructuredBuffer(
             VsmMaxSliceCount, sizeof(VsmClipmapInfo), true, false, false, false);
         r.clipmapInfo->SetName(ResourceName("Clipmap Info Buffer"));
     }
-    Publish(vsm::DiagnosticBuffer::None, r.clipmapInfo);
+    Publish(org::vsm::DiagnosticBuffer::None, r.clipmapInfo);
 
     r.frame = atlas ? atlasBuffer(atlas->frame) : nullptr;
     if (!r.frame) {
-        r.frame = vsm::MakeFrameBuffer();
+        r.frame = org::vsm::MakeFrameBuffer();
     }
-    Publish(vsm::DiagnosticBuffer::Frame, r.frame);
+    Publish(org::vsm::DiagnosticBuffer::Frame, r.frame);
 
     // One per slice; both slices of a local face hold that face's camera.
     r.sliceCameras = atlas ? atlasBuffer(atlas->shadowCameras) : nullptr;
     if (!r.sliceCameras) {
-        r.sliceCameras = vsm::MakeStructuredBuffer(
+        r.sliceCameras = org::vsm::MakeStructuredBuffer(
             VsmMaxSliceCount, sizeof(VsmSliceCamera), true, false, false, false);
         r.sliceCameras->SetName(ResourceName("Slice Camera Buffer"));
     }
 
     // The first slice each camera buffer index renders. Only this graph's writers read it.
-    r.viewSlices = vsm::MakeStructuredBuffer(VsmMaxViewRowCount, sizeof(uint32_t), true, false, false, false);
+    r.viewSlices = org::vsm::MakeStructuredBuffer(VsmMaxViewRowCount, sizeof(uint32_t), true, false, false, false);
     r.viewSlices->SetName(ResourceName("View Slice Buffer"));
-    Publish(vsm::DiagnosticBuffer::None, r.viewSlices);
+    Publish(org::vsm::DiagnosticBuffer::None, r.viewSlices);
 
 
     r.stats = atlas ? atlasBuffer(atlas->stats) : nullptr;
     if (!r.stats) {
-        r.stats = vsm::MakeStructuredBuffer(1, sizeof(VsmStats), true, false, false, true);
+        r.stats = org::vsm::MakeStructuredBuffer(1, sizeof(VsmStats), true, false, false, true);
         r.stats->SetName(ResourceName("Stats Buffer"));
     }
-    Publish(vsm::DiagnosticBuffer::Stats, r.stats);
+    Publish(org::vsm::DiagnosticBuffer::Stats, r.stats);
     r.receiverHistory = atlas ? atlas->receiverHistory : nullptr;
 
     // Usage hints for the memory introspection.
@@ -417,7 +417,7 @@ Extension::~Extension() = default;
 
 const org::ModuleManifest* Extension::GetManifest() const
 {
-    return &vsm::Manifest();
+    return &org::vsm::Manifest();
 }
 
 void Extension::PrepareForBuild(org::RenderGraph& rg)
@@ -438,7 +438,7 @@ void Extension::GatherStructuralPasses(org::RenderGraph&, std::vector<org::Exter
 
 void Extension::AppendPrelude(std::vector<org::ExternalPassDesc>& outPasses)
 {
-    const vsm::Services& services = m_build->HostServices();
+    const org::vsm::Services& services = m_build->HostServices();
     const auto& r = m_build->Resources();
     const auto& writers = m_build->Options().writers;
 
@@ -462,7 +462,7 @@ void Extension::AppendPrelude(std::vector<org::ExternalPassDesc>& outPasses)
             writers,
             m_build->TakeResetRequest()));
     // The host binds the frame-begin anchor (BasicRenderer: after CLod streaming begins its frame).
-    shadowSetupPassDesc.At(org::ExternalInsertPoint::After(std::string(vsm::kHostAnchorFrameBegin)));
+    shadowSetupPassDesc.At(org::ExternalInsertPoint::After(std::string(org::vsm::kHostAnchorFrameBegin)));
     outPasses.push_back(std::move(shadowSetupPassDesc));
 
     const std::string shadowFreeWrappedPagesPassName = PassName("FreeWrappedPagesPass");
@@ -475,7 +475,7 @@ void Extension::AppendPrelude(std::vector<org::ExternalPassDesc>& outPasses)
     const std::string shadowInvalidatePagesPassName = PassName("InvalidatePagesPass");
     std::string invalidateAfterPassName = shadowFreeWrappedPagesPassName;
     if (writers && !writers->Empty()) {
-        vsm::PassBuilder preparationBuilder(outPasses, shadowFreeWrappedPagesPassName, shadowInvalidatePagesPassName);
+        org::vsm::PassBuilder preparationBuilder(outPasses, shadowFreeWrappedPagesPassName, shadowInvalidatePagesPassName);
         writers->GatherPreparation(m_build->MakeWriterContext(), preparationBuilder);
         invalidateAfterPassName = preparationBuilder.LastPassName();
     }
@@ -686,14 +686,14 @@ std::string Extension::AppendWriterRasterPasses(std::vector<org::ExternalPassDes
     if (!writers || writers->Empty()) {
         return rasterBegin;
     }
-    vsm::PassBuilder builder(outPasses, rasterBegin, PassName("FinalizeFallbackPagesPass"));
+    org::vsm::PassBuilder builder(outPasses, rasterBegin, PassName("FinalizeFallbackPagesPass"));
     writers->GatherRaster(m_build->MakeWriterContext(), builder);
     return builder.LastPassName();
 }
 
 void Extension::AppendTail(std::vector<org::ExternalPassDesc>& outPasses, const std::string& afterPassName)
 {
-    const vsm::Services& services = m_build->HostServices();
+    const org::vsm::Services& services = m_build->HostServices();
     const auto& r = m_build->Resources();
     const std::string shadowExpandPredictedPagesPassName = PassName("FinalizeFallbackPagesPass");
     auto shadowExpandPredictedPagesPassDesc = org::ExternalPassDesc::Compute(
@@ -764,15 +764,15 @@ std::shared_ptr<org::Resource> Extension::ProvideResource(org::ResourceIdentifie
 {
     // A host that turns shadows off builds no VSM, so a build always provides its resources.
     const auto& r = m_build->Resources();
-    if (key == Vsm::PageTable) return r.pageTable;
-    if (key == Vsm::PhysicalPages) return r.physicalPages;
-    if (key == Vsm::ClipmapInfo) return r.clipmapInfo;
-    if (key == Vsm::Frame) return r.frame;
-    if (key == Vsm::SliceCameras) return r.sliceCameras;
-    if (key == Vsm::ViewSlices) return r.viewSlices;
-    if (key == Vsm::PhysicalPageInfo) return r.pageMetadata;
-    if (key == Vsm::Stats) return r.stats;
-    if (key == Vsm::ReceiverHistory) return r.receiverHistory;
+    if (key == org::vsm::res::PageTable) return r.pageTable;
+    if (key == org::vsm::res::PhysicalPages) return r.physicalPages;
+    if (key == org::vsm::res::ClipmapInfo) return r.clipmapInfo;
+    if (key == org::vsm::res::Frame) return r.frame;
+    if (key == org::vsm::res::SliceCameras) return r.sliceCameras;
+    if (key == org::vsm::res::ViewSlices) return r.viewSlices;
+    if (key == org::vsm::res::PhysicalPageInfo) return r.pageMetadata;
+    if (key == org::vsm::res::Stats) return r.stats;
+    if (key == org::vsm::res::ReceiverHistory) return r.receiverHistory;
     return nullptr;
 }
 
@@ -780,17 +780,17 @@ std::vector<org::ResourceIdentifier> Extension::GetSupportedKeys()
 {
     const auto& r = m_build->Resources();
     std::vector<org::ResourceIdentifier> keys = {
-        Vsm::PageTable,
-        Vsm::PhysicalPages,
-        Vsm::ClipmapInfo,
-        Vsm::Frame,
-        Vsm::SliceCameras,
-        Vsm::ViewSlices,
-        Vsm::PhysicalPageInfo,
-        Vsm::Stats,
+        org::vsm::res::PageTable,
+        org::vsm::res::PhysicalPages,
+        org::vsm::res::ClipmapInfo,
+        org::vsm::res::Frame,
+        org::vsm::res::SliceCameras,
+        org::vsm::res::ViewSlices,
+        org::vsm::res::PhysicalPageInfo,
+        org::vsm::res::Stats,
     };
-    if (r.receiverHistory) keys.push_back(Vsm::ReceiverHistory);
+    if (r.receiverHistory) keys.push_back(org::vsm::res::ReceiverHistory);
     return keys;
 }
 
-} // namespace vsm
+} // namespace org::vsm

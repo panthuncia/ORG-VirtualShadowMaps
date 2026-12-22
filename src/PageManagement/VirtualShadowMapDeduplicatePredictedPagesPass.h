@@ -1,6 +1,6 @@
 #pragma once
 
-#include <VSM/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
 #include <memory>
 #include <vector>
 
@@ -11,7 +11,7 @@
 namespace org { class Buffer; }
 namespace org { class PixelBuffer; }
 
-namespace vsm {
+namespace org::vsm {
 
 struct VirtualShadowMapDeduplicatePredictedPagesBindings {
     org::modules::ModulePipeline clearStatePipeline, deduplicatePipeline;
@@ -24,7 +24,7 @@ class VirtualShadowMapDeduplicatePredictedPagesPass final : public org::TypedRen
     org::EmptyPassFrameData, VirtualShadowMapDeduplicatePredictedPagesBindings> {
 public:
     VirtualShadowMapDeduplicatePredictedPagesPass(
-        vsm::Services services,
+        org::vsm::Services services,
         std::shared_ptr<org::Buffer> predictiveRawPagesBuffer,
         std::shared_ptr<org::Buffer> predictiveRawPageCountBuffer,
         std::shared_ptr<org::Buffer> predictedScratchBitsetBuffer,
@@ -40,7 +40,7 @@ public:
     static void Record(const VirtualShadowMapDeduplicatePredictedPagesBindings&, org::PassRecordContext&);
 
 private:
-    vsm::Services m_services;
+    org::vsm::Services m_services;
 
     std::shared_ptr<org::Buffer> m_predictiveRawPagesBuffer;
     std::shared_ptr<org::Buffer> m_predictiveRawPageCountBuffer;
@@ -54,4 +54,4 @@ private:
     uint32_t m_physicalPageCount = 0u;
 };
 
-} // namespace vsm
+} // namespace org::vsm

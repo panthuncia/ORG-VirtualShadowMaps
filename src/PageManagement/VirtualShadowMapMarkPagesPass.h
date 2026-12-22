@@ -1,8 +1,8 @@
 #pragma once
 
-#include <VSM/VsmServices.h>
-#include <VSM/VsmTypes.h>
-#include <VSM/VsmFrame.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmTypes.h>
+#include <ORGVirtualShadowMaps/VsmFrame.h>
 
 #include <memory>
 #include <optional>
@@ -12,14 +12,14 @@
 #include <rhi.h>
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
 #include "RenderPasses/Base/TypedRenderGraphPass.h"
 #include <ORGModuleServices/Modules/RecordHelpers.h>
 
 namespace org { class Buffer; }
 namespace org { class PixelBuffer; }
 
-namespace vsm {
+namespace org::vsm {
 
 struct VirtualShadowMarkFrameData {
     uint32_t screenWidth = 0, screenHeight = 0;
@@ -43,9 +43,9 @@ class VirtualShadowMapMarkPagesPass final : public org::TypedRenderGraphPass<Vir
     VirtualShadowMarkFrameData, VirtualShadowMapMarkPagesBindings> {
 public:
     VirtualShadowMapMarkPagesPass(
-        vsm::Services services,
+        org::vsm::Services services,
         // The VSM's state: this pass publishes or reads its frame counters.
-        std::shared_ptr<vsm::State> state,
+        std::shared_ptr<org::vsm::State> state,
         std::shared_ptr<org::Buffer> tileWorkBuffer,
         std::shared_ptr<org::Buffer> tileCountBuffer,
         std::shared_ptr<org::Buffer> indirectArgsBuffer,
@@ -63,8 +63,8 @@ public:
         const VirtualShadowMarkFrameData&, org::PassRecordContext&);
 
 private:
-    vsm::Services m_services;
-    std::shared_ptr<vsm::State> m_state;
+    org::vsm::Services m_services;
+    std::shared_ptr<org::vsm::State> m_state;
 
     std::shared_ptr<org::Buffer> m_tileWorkBuffer;
     std::shared_ptr<org::Buffer> m_tileCountBuffer;
@@ -78,4 +78,4 @@ private:
     uint32_t m_receiverSubpageMode = 0u;
 };
 
-} // namespace vsm
+} // namespace org::vsm

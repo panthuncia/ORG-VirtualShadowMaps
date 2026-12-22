@@ -14,19 +14,19 @@
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
 #include <ORGModuleServices/Modules/SceneContracts.h>
-#include <VSM/VsmFrame.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmNames.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
-#include <VSM/VsmWriter.h>
+#include <ORGVirtualShadowMaps/VsmFrame.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmWriter.h>
 #include "Render/Runtime/UploadTypes.h"
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
-#include <VSM/RootConstants/vsmSetupRootConstants.h>
-#include <VSM/VsmSettings.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmSetupRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettings.h>
 
-namespace vsm {
+namespace org::vsm {
 
 namespace {
 
@@ -68,9 +68,9 @@ ViewCamera AsViewCamera(const org::modules::scene::Camera& camera)
     return result;
 }
 
-VsmResolutionConfig GetVirtualShadowResolutionConfig(const vsm::Services& services)
+VsmResolutionConfig GetVirtualShadowResolutionConfig(const org::vsm::Services& services)
 {
-    return vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(services));
+    return org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(services));
 }
 
 uint32_t WrapPageOffset(int64_t pageCoord, uint32_t pageTableResolution)
@@ -147,8 +147,8 @@ int32_t ClampClearOffset(int64_t delta, uint32_t pageTableResolution)
 } // namespace
 
 VirtualShadowMapSetupPass::VirtualShadowMapSetupPass(
-    vsm::Services services,
-    std::shared_ptr<vsm::State> state,
+    org::vsm::Services services,
+    std::shared_ptr<org::vsm::State> state,
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
     std::shared_ptr<org::Buffer> pageMetadataBuffer,
     std::shared_ptr<org::Buffer> allocationCountBuffer,
@@ -160,7 +160,7 @@ VirtualShadowMapSetupPass::VirtualShadowMapSetupPass(
     std::shared_ptr<org::Buffer> statsBuffer,
     std::shared_ptr<org::Buffer> fallbackCandidateCountBuffer,
     std::shared_ptr<org::Buffer> writersIncompleteBuffer,
-    std::shared_ptr<vsm::WriterRegistry> virtualShadowCasters,
+    std::shared_ptr<org::vsm::WriterRegistry> virtualShadowCasters,
     bool forceResetResources)
     : m_services(services)
     , m_state(std::move(state))
@@ -203,7 +203,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
 {
     const bool disableVirtualShadowPageCaching =
         m_services.GetBool(VsmDisableVirtualShadowPageCachingSettingName);
-    const auto frame = vsm::ReadFrame(executionContext.hostData);
+    const auto frame = org::vsm::ReadFrame(executionContext.hostData);
     const bool renderResolutionChanged =
         frame != nullptr &&
         m_previousRenderResolutionValid &&
@@ -240,7 +240,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
 
     VsmFrameInfo frameInfo{};
     std::vector<VsmClipmapInfo> clipmapInfos(VsmMaxSliceCount);
-    // Vsm::ViewSlices: the first slice each camera buffer index renders.
+    // org::vsm::res::ViewSlices: the first slice each camera buffer index renders.
     std::vector<uint32_t> viewSlices(VsmMaxViewRowCount, VsmInvalidSlice);
     std::vector<VsmSliceCamera> sliceCameras(VsmMaxSliceCount);
     const auto setViewRow = [&](uint32_t cameraBufferIndex, uint32_t slice) {
@@ -258,7 +258,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
     DirectX::XMFLOAT3 currentDirectionalLightDirection{};
     bool currentDirectionalLightDirectionValid = false;
     uint32_t activeClipmapCount = 0u;
-    const std::span<const vsm::FrameView> views = frame ? std::span<const vsm::FrameView>(frame->views) : std::span<const vsm::FrameView>{};
+    const std::span<const org::vsm::FrameView> views = frame ? std::span<const org::vsm::FrameView>(frame->views) : std::span<const org::vsm::FrameView>{};
 
     if (frame) {
         for (const auto& view : views) {
@@ -315,7 +315,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
 
             for (uint32_t clipmapIndex = 0; clipmapIndex < clipmapCount; ++clipmapIndex) {
                 const auto viewIt = std::ranges::find(views,
-                    lightViewInfo.viewIds[clipmapIndex], &vsm::FrameView::id);
+                    lightViewInfo.viewIds[clipmapIndex], &org::vsm::FrameView::id);
                 if (viewIt == views.end()) {
                     continue;
                 }
@@ -471,7 +471,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
             for (size_t i = 0; i < local.viewIds.size(); ++i) {
                 const uint32_t face = local.firstFace + static_cast<uint32_t>(i);
                 if (face >= VsmMaxLocalFaceCount) continue;
-                const auto viewIt = std::ranges::find(views, local.viewIds[i], &vsm::FrameView::id);
+                const auto viewIt = std::ranges::find(views, local.viewIds[i], &org::vsm::FrameView::id);
                 if (viewIt == views.end()) continue;
                 const auto& view = *viewIt;
                 const ViewCamera viewCamera = AsViewCamera(view.camera);
@@ -542,7 +542,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
     frameInfo.directionalLodBias = virtualShadowConfig.directionalLodBias;
     frameInfo.renderWidth = frame ? frame->renderWidth : 0u;
     frameInfo.renderHeight = frame ? frame->renderHeight : 0u;
-    const vsm::ReceiverSettings receiver = vsm::ReadReceiverSettings(m_services);
+    const org::vsm::ReceiverSettings receiver = org::vsm::ReadReceiverSettings(m_services);
     frameInfo.smrtRayCount = receiver.smrtRayCount;
     frameInfo.smrtSamplesPerRay = receiver.smrtSamplesPerRay;
     frameInfo.smrtMaxRayAngleFromLightDegrees = receiver.smrtMaxRayAngleFromLightDegrees;
@@ -623,4 +623,4 @@ void VirtualShadowMapSetupPass::Record(const VirtualShadowMapSetupBindings& bind
     org::modules::record::DispatchCompute(recording, bindings.pipeline, c, groups, groups, frame.sliceCount);
 }
 
-} // namespace vsm
+} // namespace org::vsm

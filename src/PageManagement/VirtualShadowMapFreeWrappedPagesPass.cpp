@@ -2,18 +2,18 @@
 #include "Render/PassBuilders.h"
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 
-#include <VSM/RootConstants/vsmFreeWrappedRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmFreeWrappedRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapFreeWrappedPagesPass::VirtualShadowMapFreeWrappedPagesPass(
-    vsm::Services services,
+    org::vsm::Services services,
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
     std::shared_ptr<org::Buffer> pageMetadataBuffer,
     std::shared_ptr<org::Buffer> clipmapInfoBuffer,
@@ -39,7 +39,7 @@ void VirtualShadowMapFreeWrappedPagesPass::Initialize() {}
 
 VirtualShadowMapFreeWrappedPagesFrame VirtualShadowMapFreeWrappedPagesPass::Prepare(
     const VirtualShadowMapFreeWrappedPagesBindings&, const org::PassPrepareContext&) const {
-    const auto config = vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services));
+    const auto config = org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services));
     return {config.pageTableResolution, config.maxPhysicalPages};
 }
 
@@ -59,4 +59,4 @@ void VirtualShadowMapFreeWrappedPagesPass::Record(const VirtualShadowMapFreeWrap
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, groups, groups, VsmMaxSupportedClipmapCount);
 }
 
-} // namespace vsm
+} // namespace org::vsm

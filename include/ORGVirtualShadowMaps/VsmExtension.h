@@ -1,6 +1,6 @@
 #pragma once
 
-#include <VSM/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -8,10 +8,10 @@
 #include <string>
 #include <vector>
 
-#include <VSM/VsmWriter.h>
+#include <ORGVirtualShadowMaps/VsmWriter.h>
 
-#include <VSM/VsmBuildOptions.h>
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmBuildOptions.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 
 #include "Interfaces/IResourceProvider.h"
 #include "Render/RenderGraph/RenderGraphExtension.h"
@@ -21,7 +21,7 @@ namespace org { class PixelBuffer; }
 
 // The directional virtual shadow map's resources for one frame build: the page table and physical atlases, page management's
 // working buffers, and what receivers read. The VSM extension runs page management over them; writers draw into them.
-namespace vsm {
+namespace org::vsm {
 
 struct FrameResources {
     std::shared_ptr<org::PixelBuffer> pageTable;
@@ -58,11 +58,11 @@ struct FrameResources {
     std::shared_ptr<org::Buffer> dirtyPageFlags;
     std::shared_ptr<org::PixelBuffer> dirtyPageHierarchy;
     std::shared_ptr<org::Buffer> clipmapInfo;
-    std::shared_ptr<org::Buffer> frame; // Vsm::Frame (VsmFrameInfo)
+    std::shared_ptr<org::Buffer> frame; // org::vsm::res::Frame (VsmFrameInfo)
     std::shared_ptr<org::Buffer> sliceCameras;
     std::shared_ptr<org::Buffer> viewSlices;
     std::shared_ptr<org::Buffer> stats;
-    // Vsm::ReceiverHistory, the atlas's (DirectionalAtlas::receiverHistory): null without receiver telemetry.
+    // org::vsm::res::ReceiverHistory, the atlas's (DirectionalAtlas::receiverHistory): null without receiver telemetry.
     std::shared_ptr<org::Resource> receiverHistory;
     // Nonzero when a writer could not draw everything this frame (a dropped record or an overflowed queue): then pages that
     // received no depth are not known to be empty, and stay dirty. Cleared at setup; writers set it.
@@ -77,29 +77,29 @@ struct FrameResources {
 // variant. Whichever is made first makes the resources.
 class Build {
 public:
-    explicit Build(vsm::BuildOptions options);
+    explicit Build(org::vsm::BuildOptions options);
 
-    const vsm::BuildOptions& Options() const noexcept { return m_options; }
+    const org::vsm::BuildOptions& Options() const noexcept { return m_options; }
     // The services of the options' host, looked up once.
-    const vsm::Services& HostServices() const noexcept { return m_services; }
+    const org::vsm::Services& HostServices() const noexcept { return m_services; }
     // The VSM's state: the options' or the build's own.
-    const std::shared_ptr<vsm::State>& SharedState() const noexcept { return m_state; }
+    const std::shared_ptr<org::vsm::State>& SharedState() const noexcept { return m_state; }
     // Made on the first call, from the build's settings and the host's persistent atlas.
     const FrameResources& Resources();
 
     // The passes the VSM's anchors stand for.
-    static vsm::Anchors Anchors();
+    static org::vsm::Anchors Anchors();
     // The writer contract's view of the resources, for the writers' passes.
-    vsm::WriterContext MakeWriterContext();
+    org::vsm::WriterContext MakeWriterContext();
     // The first frame resets the atlas and its state: a new graph does not know what an older one left. True once.
     bool TakeResetRequest() noexcept;
 
 private:
     void MakeResources();
 
-    vsm::BuildOptions m_options;
-    vsm::Services m_services;
-    std::shared_ptr<vsm::State> m_state;
+    org::vsm::BuildOptions m_options;
+    org::vsm::Services m_services;
+    std::shared_ptr<org::vsm::State> m_state;
     std::once_flag m_resourcesMade;
     FrameResources m_resources;
     bool m_resetRequested = true;
@@ -108,13 +108,13 @@ private:
 // The virtual shadow map's page management as its own extension ("VirtualShadows", in the visibility epoch): setup,
 // invalidation, marking, allocation, admission, clearing and active blocks before the writers draw; the writers' preparation
 // and raster passes, in registration order (CLod's culling and raster first); fallback pages, dirty bits and composition
-// after. It provides the resources receivers read. Page upgrades come from vsm::BuildOptions::upgrades.
+// after. It provides the resources receivers read. Page upgrades come from org::vsm::BuildOptions::upgrades.
 class Extension final : public org::IRenderGraphExtension, public org::IResourceProvider {
 public:
     explicit Extension(std::shared_ptr<Build> build);
     ~Extension() override;
 
-    // The VSM's own (vsm::Manifest): the host views it imports and its anchors.
+    // The VSM's own (org::vsm::Manifest): the host views it imports and its anchors.
     const org::ModuleManifest* GetManifest() const override;
     void PrepareForBuild(org::RenderGraph& rg) override;
     void GatherStructuralPasses(org::RenderGraph& rg, std::vector<org::ExternalPassDesc>& outPasses) override;
@@ -131,4 +131,4 @@ private:
     std::shared_ptr<Build> m_build;
 };
 
-} // namespace vsm
+} // namespace org::vsm

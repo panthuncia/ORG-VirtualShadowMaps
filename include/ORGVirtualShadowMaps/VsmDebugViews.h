@@ -6,7 +6,7 @@
 
 // The debug views of a receiver's lookup: the kVsmDebugView* values of vsmReceiver.hlsli (VsmReceiverDebugColor) and their
 // names, for a host's output menu. A host maps its own output types to these.
-namespace vsm {
+namespace org::vsm {
 
 enum class DebugView : uint32_t {
     PreferredClipmap = 0,
@@ -43,4 +43,4 @@ inline constexpr std::string_view DebugViewName(DebugView view)
     return kDebugViewNames[static_cast<uint32_t>(view)];
 }
 
-} // namespace vsm
+} // namespace org::vsm

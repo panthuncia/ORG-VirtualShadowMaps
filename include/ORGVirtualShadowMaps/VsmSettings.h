@@ -9,13 +9,13 @@
 
 // Every setting the VSM reads, declared by it: the shadow map's own (its resolution, page budgets, caching and level of detail
 // biases) and the receiver's, SMRT (soft shadows from rays traced through the shadow map) and the adaptive receiver trace (a
-// screen trace that finds where a ray leaves the receiver). Names are in VSM/VsmSettingNames.h. The setup reads the receiver's
-// each frame into Vsm::Frame, where receivers read them.
+// screen trace that finds where a ray leaves the receiver). Names are in ORGVirtualShadowMaps/VsmSettingNames.h. The setup reads the receiver's
+// each frame into org::vsm::res::Frame, where receivers read them.
 //
 // These declarations are the only place the defaults are given: a host without a settings service, or one that refuses a
 // setting, gets them (Services::GetBool ...), and a module that offers the same settings in its own table takes them from
 // FindSettingDesc.
-namespace vsm {
+namespace org::vsm {
 
 struct Services;
 
@@ -47,4 +47,4 @@ struct ReceiverSettings {
 };
 ReceiverSettings ReadReceiverSettings(const Services& services);
 
-} // namespace vsm
+} // namespace org::vsm

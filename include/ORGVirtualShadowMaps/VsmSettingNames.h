@@ -2,8 +2,10 @@
 
 #include <cstdint>
 
+namespace org::vsm {
+
 // The virtual shadow map's settings, by the ids a host registers them under (BasicRenderer registers them with its own
-// settings). The VSM reads them through its host's settings service (VSM/VsmServices.h). The names keep their CLod prefix
+// settings). The VSM reads them through its host's settings service (ORGVirtualShadowMaps/VsmServices.h). The names keep their CLod prefix
 // until the VSM's settings are renamed.
 
 inline constexpr const char* VsmDisableVirtualShadowPageCachingSettingName = "clodDisableVirtualShadowPageCaching";
@@ -31,7 +33,7 @@ inline constexpr uint32_t VsmReceiverSubpageMode4x4 = 4u;
 inline constexpr uint32_t VsmReceiverSubpageMode8x8 = 8u;
 inline constexpr const char* VsmDirectionalDynamicContentFilterSettingName = "clodDirectionalVirtualShadowDynamicContentFilter";
 // How far the sun turns, in degrees, before its cached shadow pages are rendered again from its new direction; 0 follows it
-// exactly. Read by the host, which holds the direction (VSM/VsmLightDirection.h).
+// exactly. Read by the host, which holds the direction (ORGVirtualShadowMaps/VsmLightDirection.h).
 inline constexpr const char* VsmDirectionalLightStepDegreesSettingName = "clodDirectionalVirtualShadowLightStepDegrees";
 inline constexpr const char* VsmDirectionalSourceAngleDegreesSettingName = "clodDirectionalVirtualShadowSourceAngleDegrees";
 // How many local light faces (a spot light is one, a point light six) get virtual shadow maps at once, at most
@@ -58,3 +60,5 @@ inline constexpr const char* VsmDirectionalReceiverTraceMaxDistanceWorldSettingN
 inline constexpr const char* VsmDirectionalReceiverTraceUncertaintyScaleSettingName = "clodDirectionalVirtualShadowReceiverTraceUncertaintyScale";
 inline constexpr const char* VsmDirectionalReceiverTraceDepthSafetyScaleSettingName = "clodDirectionalVirtualShadowReceiverTraceDepthSafetyScale";
 inline constexpr const char* VsmSkinnedShadowDynamicClipmapCountOverrideSettingName = "clodSkinnedShadowDynamicClipmapCountOverride";
+
+} // namespace org::vsm

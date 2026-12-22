@@ -3,7 +3,7 @@
 Virtual shadow maps for [OpenRenderGraph](https://github.com/panthuncia/OpenRenderGraph) hosts.
 
 The library owns the page tables, the physical page atlases, page management and invalidation, and the receiver lookup. It
-knows nothing of the geometry that draws into it: geometry systems are *writers* (`vsm::IWriter`, `include/VSM/VsmWriter.h`)
+knows nothing of the geometry that draws into it: geometry systems are *writers* (`vsm::IWriter`, `include/ORGVirtualShadowMaps/VsmWriter.h`)
 that add their cull and raster passes at the VSM's anchors and write depth through the `vsm.writer` shader contract.
 ClusterLOD (ORG-ClusterLOD) is one writer; others are hosts' own (grass, strand hair).
 
@@ -13,16 +13,16 @@ The writer contract is here: `vsm::IWriter`, `vsm::WriterContext`, `vsm::WriterR
 `vsm::State` (resolution configuration and the sun's clipmap classification) and the anchors `vsm.prepare`,
 `vsm.raster.begin`, `vsm.raster.end` and `vsm.finalize`. So are the VSM's shaders (`shaders/`: page management and the
 `vsm.writer` contract, `vsmWriter.hlsli`; the `vsm.receiver` lookup, `vsmReceiver.hlsli`, with
-`vsm::DeclareReceiverReads`, the receiver settings `VSM/VsmSettings.h` and the debug views `VSM/VsmDebugViews.h`) and the
+`vsm::DeclareReceiverReads`, the receiver settings `ORGVirtualShadowMaps/VsmSettings.h` and the debug views `ORGVirtualShadowMaps/VsmDebugViews.h`) and the
 pass constant headers they share with the passes
-(`include/VSM/RootConstants/`), the page management passes (`src/PageManagement/`) and the graph extension that runs
-them (`vsm::Extension` over a per-build `vsm::Build`, `include/VSM/VsmExtension.h`). The extension gathers every
+(`include/ORGVirtualShadowMaps/RootConstants/`), the page management passes (`src/PageManagement/`) and the graph extension that runs
+them (`vsm::Extension` over a per-build `vsm::Build`, `include/ORGVirtualShadowMaps/VsmExtension.h`). The extension gathers every
 writer's passes, CLod's shadow variant included: it is a plain `vsm::IWriter` whose raster is CLod's culling and raster
 chain.
 
 ## Settings
 
-The settings service is optional. The module declares its settings (`src/VsmSettings.cpp`, ids in `VSM/VsmSettingNames.h`), and
+The settings service is optional. The module declares its settings (`src/VsmSettings.cpp`, ids in `ORGVirtualShadowMaps/VsmSettingNames.h`), and
 that declaration is the only place a default is written: a host without the service, or one that refuses a setting, gets the
 declared default. Reading an id nobody declared is an error that names it.
 
@@ -33,7 +33,7 @@ compares the direction of this frame's clipmap cameras with the one the cached p
 over when they differ by more than float noise. A host that builds its cameras from a turning light's true direction gets
 correct shadows and renders every page again on every frame.
 
-`VSM/VsmLightDirection.h` avoids that cost: `vsm::HoldShadowDirection` returns a direction that stays still until the light has
+`ORGVirtualShadowMaps/VsmLightDirection.h` avoids that cost: `vsm::HoldShadowDirection` returns a direction that stays still until the light has
 turned a step from it, then takes the light's true direction at that moment (a jump takes effect at once). The caller keeps
 one `ShadowDirectionHold` per light and makes it new for another light and when the graph is made again.
 
@@ -50,8 +50,8 @@ A host compiles the shaders at run time. `vsm_stage_module_shaders(<target> <dir
 VSM's shader root, the `VsmShaders/` include prefix (`vsm::kShaderPrefix`), when the host passes it as
 `BuildOptions::shaderDirectory`, and every include among them is spelled through it. The page management includes one host
 file, `VsmHost/vsm_view.hlsli`, through the prefix the host registers for its implementation (`vsm::kHostShaderPrefix`): the host view interface, one accessor for the primary view's
-linear depth (`VsmIn::View::PrimaryLinearDepth`, `VSM/VsmNames.h`). Everything else a frame needs reaches the VSM on the CPU
-as a `vsm::Frame` (`VSM/VsmFrame.h`) the host carries in each frame's host data (`ORGModuleServices/Modules/HostFrame.h`),
+linear depth (`VsmIn::View::PrimaryLinearDepth`, `ORGVirtualShadowMaps/VsmNames.h`). Everything else a frame needs reaches the VSM on the CPU
+as a `vsm::Frame` (`ORGVirtualShadowMaps/VsmFrame.h`) the host carries in each frame's host data (`ORGModuleServices/Modules/HostFrame.h`),
 and is written into `Vsm::Frame`.
 
 ## Building

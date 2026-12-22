@@ -2,19 +2,19 @@
 #include "Render/PassBuilders.h"
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 
-#include <VSM/RootConstants/vsmClearRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmClearRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapClearPagesPass::VirtualShadowMapClearPagesPass(
-    vsm::Services services,
+    org::vsm::Services services,
     std::shared_ptr<org::PixelBuffer> staticPagesTexture,
     std::shared_ptr<org::PixelBuffer> dynamicPagesTexture,
     std::shared_ptr<org::Buffer> dirtyPageFlagsBuffer,
@@ -36,8 +36,8 @@ VirtualShadowMapClearPagesPass::VirtualShadowMapClearPagesPass(
 VirtualShadowMapClearPagesBindings VirtualShadowMapClearPagesPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    builder.ShaderResource(Vsm::SliceCameras);
-    builder.ConstantBuffer(Vsm::Frame);
+    builder.ShaderResource(org::vsm::res::SliceCameras);
+    builder.ConstantBuffer(org::vsm::res::Frame);
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
                 L"VsmClearPhysicalPagesCSMain", "CLod.VirtualShadow.ClearPhysicalPages.PSO",
                 {{L"CLOD_VSM_TWO_LAYER_CLEAR_VERSION", L"2"}})),
@@ -55,7 +55,7 @@ void VirtualShadowMapClearPagesPass::Initialize()
 VirtualShadowMapClearPagesFrame VirtualShadowMapClearPagesPass::Prepare(
     const VirtualShadowMapClearPagesBindings&, const org::PassPrepareContext&) const
 {
-    const auto config = vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services));
+    const auto config = org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services));
     return {config.pageTableResolution, config.maxPhysicalPages, config.physicalAtlasPagesWide};
 }
 
@@ -80,4 +80,4 @@ void VirtualShadowMapClearPagesPass::Record(const VirtualShadowMapClearPagesBind
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, frame.maxPhysicalPages);
 }
 
-} // namespace vsm
+} // namespace org::vsm

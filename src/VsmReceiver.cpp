@@ -1,13 +1,13 @@
-#include <VSM/VsmReceiver.h>
+#include <ORGVirtualShadowMaps/VsmReceiver.h>
 
 #include <string>
 #include <string_view>
 
 #include "Render/PassBuilders.h"
 #include "Render/RenderGraph/ModuleBindings.h"
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 
-namespace vsm {
+namespace org::vsm {
 
 namespace {
 
@@ -25,16 +25,16 @@ org::ResourceIdentifier HostName(std::string_view logical, const org::ModuleBind
 void DeclareReceiverReads(org::RenderPassBuilder& builder, const ReceiverReads& reads)
 {
     const auto name = [&](std::string_view logical) { return HostName(logical, reads.bindings); };
-    builder.ConstantBuffer(name(Vsm::Frame));
-    builder.ShaderResource(name(Vsm::ClipmapInfo));
-    builder.ShaderResource(name(Vsm::SliceCameras));
-    builder.ShaderResource(name(Vsm::PhysicalPageInfo));
-    builder.ShaderResource(name(Vsm::PhysicalPages));
-    builder.ShaderResource(name(Vsm::PageTable), org::SrvView{ static_cast<uint32_t>(org::SRVViewType::Texture2DArrayFull) });
+    builder.ConstantBuffer(name(org::vsm::res::Frame));
+    builder.ShaderResource(name(org::vsm::res::ClipmapInfo));
+    builder.ShaderResource(name(org::vsm::res::SliceCameras));
+    builder.ShaderResource(name(org::vsm::res::PhysicalPageInfo));
+    builder.ShaderResource(name(org::vsm::res::PhysicalPages));
+    builder.ShaderResource(name(org::vsm::res::PageTable), org::SrvView{ static_cast<uint32_t>(org::SRVViewType::Texture2DArrayFull) });
     if (reads.telemetry) {
-        builder.UnorderedAccess(name(Vsm::Stats));
-        builder.UnorderedAccess(name(Vsm::ReceiverHistory), org::UavView{ static_cast<uint32_t>(org::UAVViewType::Texture2DArrayFull) });
+        builder.UnorderedAccess(name(org::vsm::res::Stats));
+        builder.UnorderedAccess(name(org::vsm::res::ReceiverHistory), org::UavView{ static_cast<uint32_t>(org::UAVViewType::Texture2DArrayFull) });
     }
 }
 
-} // namespace vsm
+} // namespace org::vsm

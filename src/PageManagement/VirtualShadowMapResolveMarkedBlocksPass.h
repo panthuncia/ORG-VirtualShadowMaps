@@ -1,6 +1,6 @@
 #pragma once
 
-#include <VSM/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
 #include <memory>
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
@@ -10,7 +10,7 @@
 namespace org { class Buffer; }
 namespace org { class PixelBuffer; }
 
-namespace vsm {
+namespace org::vsm {
 
 struct VirtualShadowMapResolveMarkedBlocksBindings {
     org::modules::ModulePipeline pipeline;
@@ -26,7 +26,7 @@ class VirtualShadowMapResolveMarkedBlocksPass final : public org::TypedRenderGra
     VirtualShadowMapResolveMarkedBlocksFrame, VirtualShadowMapResolveMarkedBlocksBindings> {
 public:
     VirtualShadowMapResolveMarkedBlocksPass(
-        vsm::Services services,
+        org::vsm::Services services,
         std::shared_ptr<org::Buffer> markedBlocksMaskBuffer,
         std::shared_ptr<org::Buffer> markedBlocksListBuffer,
         std::shared_ptr<org::Buffer> markedBlocksCountBuffer,
@@ -48,7 +48,7 @@ public:
     void ShutdownPass();
 
 private:
-    vsm::Services m_services;
+    org::vsm::Services m_services;
     std::shared_ptr<org::Buffer> m_markedBlocksMaskBuffer;
     std::shared_ptr<org::Buffer> m_markedBlocksListBuffer;
     std::shared_ptr<org::Buffer> m_markedBlocksCountBuffer;
@@ -62,4 +62,4 @@ private:
     uint32_t m_activeClipmapCount = 0u;
 };
 
-} // namespace vsm
+} // namespace org::vsm

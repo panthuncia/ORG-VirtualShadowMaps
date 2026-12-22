@@ -2,20 +2,20 @@
 #include "Render/PassBuilders.h"
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 
-#include <VSM/RootConstants/vsmClearDirtyBitsRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmClearDirtyBitsRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapClearDirtyBitsPass::VirtualShadowMapClearDirtyBitsPass(
-    vsm::Services services,
-    std::shared_ptr<vsm::State> state,
+    org::vsm::Services services,
+    std::shared_ptr<org::vsm::State> state,
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
     std::shared_ptr<org::Buffer> allocationRequestsBuffer,
     std::shared_ptr<org::Buffer> allocationCountBuffer,
@@ -36,7 +36,7 @@ VirtualShadowMapClearDirtyBitsPass::VirtualShadowMapClearDirtyBitsPass(
 VirtualShadowMapClearDirtyBitsBindings VirtualShadowMapClearDirtyBitsPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    builder.ConstantBuffer(Vsm::Frame);
+    builder.ConstantBuffer(org::vsm::res::Frame);
     return {
         m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
             L"VsmClearDirtyBitsCSMain", "CLod.VirtualShadow.ClearDirtyBits.PSO")),
@@ -51,7 +51,7 @@ void VirtualShadowMapClearDirtyBitsPass::Initialize()
 
 VirtualShadowMapClearDirtyBitsFrame VirtualShadowMapClearDirtyBitsPass::Prepare(
     const VirtualShadowMapClearDirtyBitsBindings&, const org::PassPrepareContext&) const {
-    return {vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services)).pageTableResolution,
+    return {org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services)).pageTableResolution,
         VsmActiveSliceCount(m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed))};
 }
 
@@ -70,4 +70,4 @@ void VirtualShadowMapClearDirtyBitsPass::Record(const VirtualShadowMapClearDirty
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, groups, groups, frame.activeSliceCount);
 }
 
-} // namespace vsm
+} // namespace org::vsm

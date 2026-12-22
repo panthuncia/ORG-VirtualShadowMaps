@@ -4,27 +4,27 @@
 #include <vector>
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmNames.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 #include "Render/Runtime/UploadTypes.h"
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
-#include <VSM/VsmTypes.h>
-#include <VSM/RootConstants/vsmInvalidateRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmTypes.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmInvalidateRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapInvalidatePagesPass::VirtualShadowMapInvalidatePagesPass(
-    vsm::Services services,
-    std::shared_ptr<vsm::State> state,
+    org::vsm::Services services,
+    std::shared_ptr<org::vsm::State> state,
     std::shared_ptr<org::Buffer> clipmapInfoBuffer,
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
     std::shared_ptr<org::Buffer> dirtyPageFlagsBuffer,
     std::shared_ptr<org::Buffer> pageMetadataBuffer,
     std::shared_ptr<org::Buffer> statsBuffer,
-    std::shared_ptr<vsm::InvalidationQueue> extensionInvalidations)
+    std::shared_ptr<org::vsm::InvalidationQueue> extensionInvalidations)
     : m_services(services)
     , m_state(std::move(state))
     , m_clipmapInfoBuffer(std::move(clipmapInfoBuffer))
@@ -45,8 +45,8 @@ VirtualShadowMapInvalidatePagesPass::VirtualShadowMapInvalidatePagesPass(
 VirtualShadowMapInvalidatePagesBindings VirtualShadowMapInvalidatePagesPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    builder.ShaderResource(Vsm::SliceCameras);
-    builder.ConstantBuffer(Vsm::Frame);
+    builder.ShaderResource(org::vsm::res::SliceCameras);
+    builder.ConstantBuffer(org::vsm::res::Frame);
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
                 L"VsmInvalidateBoundsCSMain", "CLod.VirtualShadow.InvalidateBounds.PSO")),
         builder.ShaderResource(m_clipmapInfoBuffer), builder.ShaderResource(m_boundsInvalidationBuffer),
@@ -93,7 +93,7 @@ void VirtualShadowMapInvalidatePagesPass::Update(const org::UpdateExecutionConte
 VirtualShadowMapInvalidatePagesFrame VirtualShadowMapInvalidatePagesPass::Prepare(
     const VirtualShadowMapInvalidatePagesBindings&, const org::PassPrepareContext&) const
 {
-    return {vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services)).pageTableResolution, m_pendingBoundsCount, m_invalidateAllActiveClipmaps,
+    return {org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services)).pageTableResolution, m_pendingBoundsCount, m_invalidateAllActiveClipmaps,
         m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed)};
 }
 
@@ -119,4 +119,4 @@ void VirtualShadowMapInvalidatePagesPass::Record(const VirtualShadowMapInvalidat
     }
 }
 
-} // namespace vsm
+} // namespace org::vsm

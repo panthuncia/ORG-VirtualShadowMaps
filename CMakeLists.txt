@@ -1,11 +1,11 @@
 # ORGVirtualShadows: virtual shadow maps for OpenRenderGraph hosts. This directory is the root of the ORG-VirtualShadowMaps
 # repository: it builds as a subdirectory of a host (BasicRenderer adds it) or on its own against OpenRenderGraph.
 #
-# What lives here so far is the writer contract (include/VSM/VsmWriter.h): how a geometry system draws its casters into the
+# What lives here so far is the writer contract (include/ORGVirtualShadowMaps/VsmWriter.h): how a geometry system draws its casters into the
 # VSM (vsm::IWriter, vsm::WriterContext), the invalidation queue, the configuration and frame state writers read
 # (vsm::State) and the anchors writers order their passes against; the atlas, layout, manifest and services the page
 # management uses; and the shaders (shaders/, staged by vsm_stage_module_shaders). The page management passes (src/PageManagement/)
-# run in the VirtualShadows graph extension (VSM/VsmExtension.h).
+# run in the VirtualShadows graph extension (ORGVirtualShadowMaps/VsmExtension.h).
 #
 # The VSM knows nothing of the geometry that draws into it: nothing here includes a host's or a writer's headers
 # (VsmModuleBoundaryAudit, below).
@@ -26,43 +26,43 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 add_library(VsmCore STATIC
-    include/VSM/VsmTypes.h
-    include/VSM/VsmUpgrades.h
-    include/VSM/VsmFrame.h
-    include/VSM/VsmWriter.h
-    include/VSM/VsmNames.h
-    include/VSM/VsmLayout.h
-    include/VSM/VsmLightDirection.h
-    include/VSM/VsmSettingNames.h
-    include/VSM/VsmRootConstants.h
-    include/VSM/VsmServices.h
-    include/VSM/VsmAtlas.h
-    include/VSM/VsmBuildOptions.h
-    include/VSM/VsmManifest.h
-    include/VSM/VsmExtension.h
-    include/VSM/VsmSettings.h
-    include/VSM/VsmReceiver.h
-    include/VSM/VsmDebugViews.h
-    include/VSM/RootConstants/vsmAdmitPagesRootConstants.h
-    include/VSM/RootConstants/vsmAllocateRootConstants.h
-    include/VSM/RootConstants/vsmApplyUpgradesRootConstants.h
-    include/VSM/RootConstants/vsmBuildActiveBlocksRootConstants.h
-    include/VSM/RootConstants/vsmBuildMarkTilesRootConstants.h
-    include/VSM/RootConstants/vsmBuildPageListsRootConstants.h
-    include/VSM/RootConstants/vsmClearDirtyBitsRootConstants.h
-    include/VSM/RootConstants/vsmClearRootConstants.h
-    include/VSM/RootConstants/vsmComposeRootConstants.h
-    include/VSM/RootConstants/vsmDeduplicatePredictedPagesRootConstants.h
-    include/VSM/RootConstants/vsmDirtyHierarchyRootConstants.h
-    include/VSM/RootConstants/vsmExpandPredictedPagesRootConstants.h
-    include/VSM/RootConstants/vsmFreeWrappedRootConstants.h
-    include/VSM/RootConstants/vsmGatherStatsRootConstants.h
-    include/VSM/RootConstants/vsmInvalidateRootConstants.h
-    include/VSM/RootConstants/vsmMarkBlocksRootConstants.h
-    include/VSM/RootConstants/vsmResolveMarkedBlocksRootConstants.h
-    include/VSM/RootConstants/vsmSetupRootConstants.h
-    include/VSM/RootConstants/vsmBuildDispatchArgsRootConstants.h
-    include/VSM/RootConstants/vsmClearUintBufferRootConstants.h
+    include/ORGVirtualShadowMaps/VsmTypes.h
+    include/ORGVirtualShadowMaps/VsmUpgrades.h
+    include/ORGVirtualShadowMaps/VsmFrame.h
+    include/ORGVirtualShadowMaps/VsmWriter.h
+    include/ORGVirtualShadowMaps/VsmNames.h
+    include/ORGVirtualShadowMaps/VsmLayout.h
+    include/ORGVirtualShadowMaps/VsmLightDirection.h
+    include/ORGVirtualShadowMaps/VsmSettingNames.h
+    include/ORGVirtualShadowMaps/VsmRootConstants.h
+    include/ORGVirtualShadowMaps/VsmServices.h
+    include/ORGVirtualShadowMaps/VsmAtlas.h
+    include/ORGVirtualShadowMaps/VsmBuildOptions.h
+    include/ORGVirtualShadowMaps/VsmManifest.h
+    include/ORGVirtualShadowMaps/VsmExtension.h
+    include/ORGVirtualShadowMaps/VsmSettings.h
+    include/ORGVirtualShadowMaps/VsmReceiver.h
+    include/ORGVirtualShadowMaps/VsmDebugViews.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmAdmitPagesRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmAllocateRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmApplyUpgradesRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmBuildActiveBlocksRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmBuildMarkTilesRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmBuildPageListsRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmClearDirtyBitsRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmClearRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmComposeRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmDeduplicatePredictedPagesRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmDirtyHierarchyRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmExpandPredictedPagesRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmFreeWrappedRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmGatherStatsRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmInvalidateRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmMarkBlocksRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmResolveMarkedBlocksRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmSetupRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmBuildDispatchArgsRootConstants.h
+    include/ORGVirtualShadowMaps/RootConstants/vsmClearUintBufferRootConstants.h
     src/VsmWriter.cpp
     src/VsmServices.cpp
     src/VsmSettings.cpp
@@ -110,7 +110,7 @@ add_library(VsmCore STATIC
 add_library(ORGVirtualShadows::Core ALIAS VsmCore)
 set_target_properties(VsmCore PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 target_include_directories(VsmCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-# ORGModuleServices for the scene contracts the VSM's frame reads (VSM/VsmFrame.h: org::modules::scene::Camera).
+# ORGModuleServices for the scene contracts the VSM's frame reads (ORGVirtualShadowMaps/VsmFrame.h: org::modules::scene::Camera).
 target_link_libraries(VsmCore PUBLIC OpenRenderGraph::OpenRenderGraph ORGModuleServices::ORGModuleServices)
 if(MSVC)
     target_compile_options(VsmCore PRIVATE /Zc:preprocessor /EHsc)
@@ -120,7 +120,7 @@ endif()
 # prefix; every include between them is spelled through that prefix:
 #   <dir>/                             the VSM's shaders (shaders/*.hlsl, *.hlsli): page management (vsmPageManagement.hlsl) and
 #                                      the writer contract writers include (vsmWriter.hlsli)
-#   <dir>/VSM/RootConstants/           the pass constant headers the shaders share with the passes (include/VSM/RootConstants)
+#   <dir>/VSM/RootConstants/           the pass constant headers the shaders share with the passes (include/ORGVirtualShadowMaps/RootConstants)
 #   <dir>/ORGModuleServices/Modules/   the OMS module ABI headers the shaders include
 # The page management also includes the host's view interface, "VsmHost/vsm_view.hlsli", from the host's shader root
 # (the contract is documented in BasicRenderer's copy, shaders/host/vsm/vsm_view.hlsli).
@@ -141,26 +141,26 @@ set(VSM_SHADER_FILES
     "${VSM_SHADER_SOURCE_DIR}/vsmWave.hlsli"
     "${VSM_SHADER_SOURCE_DIR}/vsmWriter.hlsli")
 set(VSM_SHADER_ROOT_CONSTANT_HEADERS
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmAdmitPagesRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmAllocateRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmApplyUpgradesRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmBuildActiveBlocksRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmBuildMarkTilesRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmBuildPageListsRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmClearDirtyBitsRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmClearRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmComposeRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmDeduplicatePredictedPagesRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmDirtyHierarchyRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmExpandPredictedPagesRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmFreeWrappedRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmGatherStatsRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmInvalidateRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmMarkBlocksRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmResolveMarkedBlocksRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmSetupRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmBuildDispatchArgsRootConstants.h"
-    "${CMAKE_CURRENT_LIST_DIR}/include/VSM/RootConstants/vsmClearUintBufferRootConstants.h")
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmAdmitPagesRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmAllocateRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmApplyUpgradesRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmBuildActiveBlocksRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmBuildMarkTilesRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmBuildPageListsRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmClearDirtyBitsRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmClearRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmComposeRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmDeduplicatePredictedPagesRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmDirtyHierarchyRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmExpandPredictedPagesRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmFreeWrappedRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmGatherStatsRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmInvalidateRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmMarkBlocksRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmResolveMarkedBlocksRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmSetupRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmBuildDispatchArgsRootConstants.h"
+    "${CMAKE_CURRENT_LIST_DIR}/include/ORGVirtualShadowMaps/RootConstants/vsmClearUintBufferRootConstants.h")
 set(VSM_SHADER_ORG_MODULE_FILES
     "${VSM_ORG_MODULE_SHADER_DIR}/Modules/orgModuleAbi.hlsli"
     "${VSM_ORG_MODULE_SHADER_DIR}/Modules/orgSceneContracts.hlsli"
@@ -197,7 +197,7 @@ function(vsm_stage_module_shaders target stage_dir)
     add_dependencies(${target} ${_id}_VsmShaders)
 endfunction()
 
-# The boundary: nothing here includes a host's headers (BasicRenderer/...) or a writer's (CLod/..., Hair/...), or names a
+# The boundary: nothing here includes a host's headers (BasicRenderer/...) or a writer's (ORGClusterLOD/..., ORGHair/...), or names a
 # host resource (cmake/VsmModuleBoundaryAudit.cmake).
 # add_test splits ";" lists, so the pending paths travel "|"-separated.
 string(REPLACE ";" "|" _vsmPendingPaths "${VSM_PENDING_DIRS}")

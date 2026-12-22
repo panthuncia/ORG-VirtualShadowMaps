@@ -1,7 +1,7 @@
 #pragma once
 
-#include <VSM/VsmServices.h>
-#include <VSM/VsmTypes.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmTypes.h>
 #include <memory>
 #include <vector>
 
@@ -12,7 +12,7 @@
 namespace org { class Buffer; }
 namespace org { class PixelBuffer; }
 
-namespace vsm {
+namespace org::vsm {
 
 struct VirtualShadowMapDirtyHierarchyBindings {
     org::modules::ModulePipeline pipeline;
@@ -30,9 +30,9 @@ class VirtualShadowMapDirtyHierarchyPass final : public org::TypedRenderGraphPas
     VirtualShadowMapDirtyHierarchyFrame, VirtualShadowMapDirtyHierarchyBindings> {
 public:
     VirtualShadowMapDirtyHierarchyPass(
-        vsm::Services services,
+        org::vsm::Services services,
         // The VSM's state: the frame's active local light faces.
-        std::shared_ptr<vsm::State> state,
+        std::shared_ptr<org::vsm::State> state,
         std::shared_ptr<org::PixelBuffer> pageTableTexture,
         std::shared_ptr<org::PixelBuffer> dirtyHierarchyTexture,
         std::shared_ptr<org::Buffer> clipmapInfoBuffer);
@@ -44,11 +44,11 @@ public:
         const VirtualShadowMapDirtyHierarchyFrame&, org::PassRecordContext&);
 
 private:
-    vsm::Services m_services;
-    std::shared_ptr<vsm::State> m_state;
+    org::vsm::Services m_services;
+    std::shared_ptr<org::vsm::State> m_state;
     std::shared_ptr<org::PixelBuffer> m_pageTableTexture;
     std::shared_ptr<org::PixelBuffer> m_dirtyHierarchyTexture;
     std::shared_ptr<org::Buffer> m_clipmapInfoBuffer;
 };
 
-} // namespace vsm
+} // namespace org::vsm

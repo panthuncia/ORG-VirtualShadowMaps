@@ -7,7 +7,7 @@
 #include <ORGModuleServices/Modules/HostFrame.h>
 #include <ORGModuleServices/Modules/SceneContracts.h>
 
-namespace vsm {
+namespace org::vsm {
 
 // One view of the host's frame, as the VSM reads it: the primary camera (whose depth marks the pages receivers need) and the
 // shadow views of the lights (a directional light's clipmap levels, a local light's faces).
@@ -23,7 +23,7 @@ struct FrameView {
 
 // The shadowed lights: each names its shadow views (FrameView::id), one per clipmap level or face.
 // A directional light's cameras look along the direction its shadows are rendered from, and the VSM takes it from them: when it
-// changes, every cached page is rendered again. A host whose light turns slowly holds it (VSM/VsmLightDirection.h).
+// changes, every cached page is rendered again. A host whose light turns slowly holds it (ORGVirtualShadowMaps/VsmLightDirection.h).
 struct DirectionalLight {
     float direction[3] = {0.0f, 0.0f, 0.0f};  // the cameras' direction; informative
     std::vector<uint64_t> viewIds;
@@ -39,7 +39,7 @@ struct ShadowLights {
 };
 
 // What the VSM reads of the host's frame. The host makes one per frame, when it makes the frame's host data, and carries it
-// there (ORGModuleServices/Modules/HostFrame.h: its IHostExecutionData answers Get<std::shared_ptr<const vsm::Frame>>()).
+// there (ORGModuleServices/Modules/HostFrame.h: its IHostExecutionData answers Get<std::shared_ptr<const org::vsm::Frame>>()).
 // The VSM's passes read it with ReadFrame.
 struct Frame {
     // The host's frame index, increasing by one per frame. Page metadata stamps it (allocation, clear epochs, cooldowns).
@@ -62,4 +62,4 @@ inline std::shared_ptr<const Frame> ReadFrame(const org::IHostExecutionData* hos
     return org::modules::ReadHostFrame<Frame>(hostData);
 }
 
-} // namespace vsm
+} // namespace org::vsm

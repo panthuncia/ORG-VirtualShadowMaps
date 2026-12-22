@@ -1,22 +1,22 @@
 #include "PageManagement/VirtualShadowMapExpandPredictedPagesPass.h"
 #include "Render/PassBuilders.h"
 
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 
 #include <algorithm>
 
-#include <VSM/RootConstants/vsmExpandPredictedPagesRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmExpandPredictedPagesRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapExpandPredictedPagesPass::VirtualShadowMapExpandPredictedPagesPass(
-    vsm::Services services,
+    org::vsm::Services services,
     std::shared_ptr<org::Buffer> predictiveCandidatesBuffer,
     std::shared_ptr<org::Buffer> predictiveCandidateCountBuffer,
     std::shared_ptr<org::Buffer> predictiveRawPagesBuffer,
@@ -46,9 +46,9 @@ VirtualShadowMapExpandPredictedPagesPass::VirtualShadowMapExpandPredictedPagesPa
 VirtualShadowMapExpandPredictedPagesBindings VirtualShadowMapExpandPredictedPagesPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    builder.ShaderResource(Vsm::SliceCameras);
+    builder.ShaderResource(org::vsm::res::SliceCameras);
 
-    builder.ConstantBuffer(Vsm::Frame);
+    builder.ConstantBuffer(org::vsm::res::Frame);
     VirtualShadowMapExpandPredictedPagesBindings bindings{m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
                 L"VsmStampRenderedPageGenerationsCSMain", "CLod.VirtualShadow.StampRenderedPageGenerations.PSO")),
         m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
@@ -87,4 +87,4 @@ void VirtualShadowMapExpandPredictedPagesPass::Record(const VirtualShadowMapExpa
     org::modules::record::DispatchCompute(recording, bindings.resetCandidateCountPipeline, constants, 1u);
 }
 
-} // namespace vsm
+} // namespace org::vsm

@@ -12,7 +12,7 @@ namespace org { class Buffer; class Resource; }
 // The directional virtual shadow map's persistent atlas: what outlives a frame graph, so every graph binds the same objects
 // and a rebuilt graph neither dematerializes them nor makes a second atlas. A host keeps one (BasicRenderer:
 // ProducerPersistentState::directionalVsm) and hands it to each build (VirtualShadowMapBuildOptions::directionalVsm).
-namespace vsm {
+namespace org::vsm {
 
 struct Services;
 
@@ -22,11 +22,11 @@ struct DirectionalAtlas {
     // pass): the clipmap and camera tables, the page view info, the page metadata (made again with the physical pages) and
     // the statistics. Not aliased.
     std::shared_ptr<org::Resource> clipmapInfo;
-    std::shared_ptr<org::Resource> frame; // Vsm::Frame
+    std::shared_ptr<org::Resource> frame; // org::vsm::res::Frame
     std::shared_ptr<org::Resource> shadowCameras;
     std::shared_ptr<org::Resource> pageMetadata;
     std::shared_ptr<org::Resource> stats;
-    // With receiver telemetry (AtlasReceiverOptions::telemetry): Vsm::ReceiverHistory, each receiver pixel's outcome at the render
+    // With receiver telemetry (AtlasReceiverOptions::telemetry): org::vsm::res::ReceiverHistory, each receiver pixel's outcome at the render
     // size, two slices ping-ponged by frame. Made again (a new object) for another render size; null with the telemetry off.
     std::shared_ptr<org::Resource> receiverHistory;
     uint32_t receiverHistoryWidth = 0;
@@ -55,7 +55,7 @@ struct DirectionalAtlas {
 
 // What the atlas makes for the host's receivers.
 struct AtlasReceiverOptions {
-    // The host's receivers record telemetry (VSM_RECEIVER_TELEMETRY, vsmReceiver.hlsli): make Vsm::ReceiverHistory.
+    // The host's receivers record telemetry (VSM_RECEIVER_TELEMETRY, vsmReceiver.hlsli): make org::vsm::res::ReceiverHistory.
     bool telemetry = false;
     // The primary view's render size, which the history matches.
     uint32_t renderWidth = 0;
@@ -76,7 +76,7 @@ uint32_t UpgradeUploadSlotCount(const Services& services);
 std::shared_ptr<org::Buffer> MakeStructuredBuffer(uint32_t elements, uint32_t stride, bool unorderedAccess = true,
     bool unorderedAccessCounter = false, bool nonShaderVisibleUnorderedAccess = false, bool allowAlias = true);
 
-// Vsm::Frame: a device-local constant buffer holding one VsmFrameInfo, which the setup pass uploads each frame. Never aliased.
+// org::vsm::res::Frame: a device-local constant buffer holding one VsmFrameInfo, which the setup pass uploads each frame. Never aliased.
 std::shared_ptr<org::Buffer> MakeFrameBuffer();
 
 // The atlas textures: the page table and the dirty page hierarchy (one slice per page table slice) and the physical pages for a
@@ -84,7 +84,7 @@ std::shared_ptr<org::Buffer> MakeFrameBuffer();
 org::TextureDescription PageTableDescription();
 org::TextureDescription PhysicalPagesDescription(uint32_t backingResolution, uint32_t maxPhysicalPages);
 org::TextureDescription DirtyHierarchyDescription();
-// Vsm::ReceiverHistory: RGBA32_UINT, two slices, unordered access only.
+// org::vsm::res::ReceiverHistory: RGBA32_UINT, two slices, unordered access only.
 org::TextureDescription ReceiverHistoryDescription(uint32_t width, uint32_t height);
 
-} // namespace vsm
+} // namespace org::vsm

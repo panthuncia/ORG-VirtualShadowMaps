@@ -1,9 +1,9 @@
 #pragma once
 
-#include <VSM/VsmLightDirection.h>
-#include <VSM/VsmServices.h>
-#include <VSM/VsmTypes.h>
-#include <VSM/VsmFrame.h>
+#include <ORGVirtualShadowMaps/VsmLightDirection.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmTypes.h>
+#include <ORGVirtualShadowMaps/VsmFrame.h>
 
 #include <array>
 #include <cstdint>
@@ -11,16 +11,16 @@
 
 #include <DirectXMath.h>
 
-#include <VSM/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
 #include "RenderPasses/Base/TypedRenderGraphPass.h"
 #include <ORGModuleServices/Modules/RecordHelpers.h>
 
 namespace org { class Buffer; }
 namespace org { class PixelBuffer; }
-namespace vsm { class WriterRegistry; }
+namespace org::vsm { class WriterRegistry; }
 
-namespace vsm {
+namespace org::vsm {
 
 struct VirtualShadowMapSetupBindings {
     org::modules::ModulePipeline pipeline;
@@ -39,15 +39,15 @@ class VirtualShadowMapSetupPass final : public org::TypedRenderGraphPass<Virtual
     VirtualShadowMapSetupFrame, VirtualShadowMapSetupBindings> {
 public:
     VirtualShadowMapSetupPass(
-        vsm::Services services,
+        org::vsm::Services services,
         // The VSM's state: this pass publishes or reads its frame counters.
-        std::shared_ptr<vsm::State> state,
+        std::shared_ptr<org::vsm::State> state,
         std::shared_ptr<org::PixelBuffer> pageTableTexture,
         std::shared_ptr<org::Buffer> pageMetadataBuffer,
         std::shared_ptr<org::Buffer> allocationCountBuffer,
         std::shared_ptr<org::Buffer> dirtyPageFlagsBuffer,
         std::shared_ptr<org::Buffer> clipmapInfoBuffer,
-        // Vsm::Frame, uploaded here each frame.
+        // org::vsm::res::Frame, uploaded here each frame.
         std::shared_ptr<org::Buffer> frameBuffer,
         std::shared_ptr<org::Buffer> sliceCameraBuffer,
         std::shared_ptr<org::Buffer> viewSliceBuffer,
@@ -55,7 +55,7 @@ public:
         std::shared_ptr<org::Buffer> fallbackCandidateCountBuffer,
         // Cleared here each frame; writers set it when they could not draw everything.
         std::shared_ptr<org::Buffer> writersIncompleteBuffer,
-        std::shared_ptr<vsm::WriterRegistry> virtualShadowCasters,
+        std::shared_ptr<org::vsm::WriterRegistry> virtualShadowCasters,
         bool forceResetResources);
 
     VirtualShadowMapSetupBindings Declare(org::PassBuilder& builder);
@@ -68,8 +68,8 @@ public:
     void ShutdownPass();
 
 private:
-    vsm::Services m_services;
-    std::shared_ptr<vsm::State> m_state;
+    org::vsm::Services m_services;
+    std::shared_ptr<org::vsm::State> m_state;
     std::shared_ptr<org::PixelBuffer> m_pageTableTexture;
     std::shared_ptr<org::Buffer> m_pageMetadataBuffer;
     std::shared_ptr<org::Buffer> m_allocationCountBuffer;
@@ -81,7 +81,7 @@ private:
     std::shared_ptr<org::Buffer> m_statsBuffer;
     std::shared_ptr<org::Buffer> m_fallbackCandidateCountBuffer;
     std::shared_ptr<org::Buffer> m_writersIncompleteBuffer;
-    std::shared_ptr<vsm::WriterRegistry> m_virtualShadowCasters;
+    std::shared_ptr<org::vsm::WriterRegistry> m_virtualShadowCasters;
     bool m_forceResetResources = false;
     bool m_resetResources = false;
     bool m_resetReasonForced = false;
@@ -99,7 +99,7 @@ private:
         m_previousClipmapPageOffsetX{};
     std::array<int64_t, VsmMaxSupportedClipmapCount>
         m_previousClipmapPageOffsetY{};
-    vsm::CachedPagesDirection m_cachedPagesDirection;
+    org::vsm::CachedPagesDirection m_cachedPagesDirection;
     DirectX::XMUINT2 m_previousRenderResolution{};
     uint32_t m_pendingRenderResolutionResetFrames = 0u;
     bool m_previousClipmapInfosValid = false;
@@ -120,4 +120,4 @@ private:
     std::array<LocalFaceState, VsmMaxLocalFaceCount> m_previousLocalFaces{};
 };
 
-} // namespace vsm
+} // namespace org::vsm

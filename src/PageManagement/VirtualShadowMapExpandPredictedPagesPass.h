@@ -1,6 +1,6 @@
 #pragma once
 
-#include <VSM/VsmServices.h>
+#include <ORGVirtualShadowMaps/VsmServices.h>
 #include <array>
 #include <memory>
 
@@ -11,7 +11,7 @@
 namespace org { class Buffer; }
 namespace org { class PixelBuffer; }
 
-namespace vsm {
+namespace org::vsm {
 
 struct VirtualShadowMapExpandPredictedPagesBindings {
     org::modules::ModulePipeline stampContentGenerationPipeline, expandPipeline, resetCandidateCountPipeline;
@@ -24,7 +24,7 @@ class VirtualShadowMapExpandPredictedPagesPass final : public org::TypedRenderGr
     org::EmptyPassFrameData, VirtualShadowMapExpandPredictedPagesBindings> {
 public:
     VirtualShadowMapExpandPredictedPagesPass(
-        vsm::Services services,
+        org::vsm::Services services,
         std::shared_ptr<org::Buffer> predictiveCandidatesBuffer,
         std::shared_ptr<org::Buffer> predictiveCandidateCountBuffer,
         std::shared_ptr<org::Buffer> predictiveRawPagesBuffer,
@@ -42,7 +42,7 @@ public:
     static void Record(const VirtualShadowMapExpandPredictedPagesBindings&, org::PassRecordContext&);
 
 private:
-    vsm::Services m_services;
+    org::vsm::Services m_services;
     std::shared_ptr<org::Buffer> m_predictiveCandidatesBuffer;
     std::shared_ptr<org::Buffer> m_predictiveCandidateCountBuffer;
     std::shared_ptr<org::Buffer> m_predictiveRawPagesBuffer;
@@ -56,4 +56,4 @@ private:
     std::shared_ptr<org::Buffer> m_writersIncompleteBuffer;
 };
 
-} // namespace vsm
+} // namespace org::vsm

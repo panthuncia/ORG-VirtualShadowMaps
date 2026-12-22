@@ -1,13 +1,13 @@
-#include "VSM/VsmManifest.h"
+#include "ORGVirtualShadowMaps/VsmManifest.h"
 
 #include <string>
 
 #include "Render/RenderGraph/ModuleBindings.h"
 
-#include "VSM/VsmNames.h"
-#include "VSM/VsmWriter.h"
+#include "ORGVirtualShadowMaps/VsmNames.h"
+#include "ORGVirtualShadowMaps/VsmWriter.h"
 
-namespace vsm {
+namespace org::vsm {
 
 const org::ModuleManifest& Manifest()
 {
@@ -15,7 +15,7 @@ const org::ModuleManifest& Manifest()
         org::ModuleManifest m;
         m.module = "VirtualShadows";
         m.imports = {
-            { .logical = std::string(VsmIn::View::PrimaryLinearDepth), .required = true, .kind = org::ResourceKind::Texture },
+            { .logical = std::string(org::vsm::in::view::PrimaryLinearDepth), .required = true, .kind = org::ResourceKind::Texture },
         };
         m.anchorsUsed = { std::string(kHostAnchorFrameBegin) };
         m.anchorsExported = { std::string(kAnchorPrepare), std::string(kAnchorRasterBegin), std::string(kAnchorRasterEnd),
@@ -26,4 +26,4 @@ const org::ModuleManifest& Manifest()
     return manifest;
 }
 
-} // namespace vsm
+} // namespace org::vsm

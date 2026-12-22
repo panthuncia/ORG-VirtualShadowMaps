@@ -21,7 +21,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include <VSM/VsmTypes.h>
+#include <ORGVirtualShadowMaps/VsmTypes.h>
 
 #include "Render/RenderGraph/ModuleBindings.h"
 #include "Render/RenderGraph/RenderGraphExtension.h"
@@ -29,7 +29,7 @@
 namespace org { class Buffer; }
 namespace org { class PixelBuffer; }
 
-namespace vsm {
+namespace org::vsm {
 
 // Symbolic anchors: the points of the VSM's frame a writer orders its own passes against. A host binds them to the passes of
 // the VSM it runs (Anchors below; ModuleBindings::anchors for a module extension).
@@ -144,4 +144,4 @@ private:
     Anchors m_anchors;
 };
 
-} // namespace vsm
+} // namespace org::vsm

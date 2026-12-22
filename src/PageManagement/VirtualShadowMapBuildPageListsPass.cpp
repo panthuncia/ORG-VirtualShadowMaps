@@ -2,19 +2,19 @@
 #include "Render/PassBuilders.h"
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
-#include <VSM/VsmLayout.h>
-#include <VSM/VsmRootConstants.h>
-#include <VSM/VsmSettingNames.h>
-#include <VSM/VsmNames.h>
+#include <ORGVirtualShadowMaps/VsmLayout.h>
+#include <ORGVirtualShadowMaps/VsmRootConstants.h>
+#include <ORGVirtualShadowMaps/VsmSettingNames.h>
+#include <ORGVirtualShadowMaps/VsmNames.h>
 #include "Resources/Buffers/Buffer.h"
 #include "Resources/PixelBuffer.h"
 
-#include <VSM/RootConstants/vsmBuildPageListsRootConstants.h>
+#include <ORGVirtualShadowMaps/RootConstants/vsmBuildPageListsRootConstants.h>
 
-namespace vsm {
+namespace org::vsm {
 
 VirtualShadowMapBuildPageListsPass::VirtualShadowMapBuildPageListsPass(
-    vsm::Services services,
+    org::vsm::Services services,
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
     std::shared_ptr<org::Buffer> pageMetadataBuffer,
     std::shared_ptr<org::Buffer> allocationCountBuffer,
@@ -34,7 +34,7 @@ VirtualShadowMapBuildPageListsPass::VirtualShadowMapBuildPageListsPass(
 VirtualShadowMapBuildPageListsBindings VirtualShadowMapBuildPageListsPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
-    builder.ConstantBuffer(Vsm::Frame);
+    builder.ConstantBuffer(org::vsm::res::Frame);
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
                 L"VsmBuildPageListsCSMain", "CLod.VirtualShadow.BuildPageLists.PSO")),
         builder.ShaderResource(m_pageTableTexture, {static_cast<uint32_t>(org::SRVViewType::Texture2DArrayFull)}), builder.ShaderResource(m_pageMetadataBuffer),
@@ -46,7 +46,7 @@ void VirtualShadowMapBuildPageListsPass::Initialize() {}
 
 VirtualShadowMapBuildPageListsFrame VirtualShadowMapBuildPageListsPass::Prepare(
     const VirtualShadowMapBuildPageListsBindings&, const org::PassPrepareContext&) const {
-    const auto config = vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services));
+    const auto config = org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services));
     return {config.maxPhysicalPages, config.pageTableResolution};
 }
 
@@ -66,4 +66,4 @@ void VirtualShadowMapBuildPageListsPass::Record(const VirtualShadowMapBuildPageL
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, 1);
 }
 
-} // namespace vsm
+} // namespace org::vsm

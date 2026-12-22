@@ -1188,7 +1188,7 @@ VsmReceiverLookupResult VsmReceiverLookupDirectionalOcclusion(
 
 // A directional light's occlusion at a receiver (0 lit, 1 shadowed): the receiver's lookup, softened by SMRT when it is on and
 // the light has a source angle. The rays follow the direction the pages were rendered from (VsmFrameInfo), which a host may hold
-// behind the light's true one (VSM/VsmLightDirection.h). blueNoise is the host's 2D blue noise
+// behind the light's true one (ORGVirtualShadowMaps/VsmLightDirection.h). blueNoise is the host's 2D blue noise
 // (its xy decorrelate the rays). With collectClipComparison (VsmDebugViewNeedsClipComparison) debugInfo also compares the
 // sampled clip with the next coarser one.
 float VsmDirectionalOcclusion(
@@ -1654,18 +1654,6 @@ float VsmDirectionalOcclusion(
     return shadow;
 }
 
-// The same, for hosts that pass the light's direction: it is not used.
-float VsmDirectionalOcclusion(
-    VsmReceiverInput input,
-    float3 lightDirectionWS,
-    float sourceHalfAngleDegrees,
-    Texture2D<float4> blueNoiseTex,
-    bool collectClipComparison,
-    out VsmReceiverDebugInfo debugInfo)
-{
-    return VsmDirectionalOcclusion(input, sourceHalfAngleDegrees, blueNoiseTex, collectClipComparison, debugInfo);
-}
-
 // ---------------------------------------------------------------------------------------------------------------------
 // Spot and point lights. A light's faces are perspective virtual shadow maps (LocalShadowSelection.h); firstSlice is its
 // first slice, that of its first face (BasicRenderer: LightInfo::shadowViewInfoIndex). Each face's mip 0 fills its first slice and mips
@@ -2030,7 +2018,7 @@ void VsmReceiverRecordTelemetry(
 #endif
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The debug views of a receiver's lookup (VSM/VsmDebugViews.h names them for a host's menu). A host maps its output type to
+// The debug views of a receiver's lookup (ORGVirtualShadowMaps/VsmDebugViews.h names them for a host's menu). A host maps its output type to
 // one, collects the debugged light's VsmReceiverDebugInfo and shows VsmReceiverDebugColor, or for the physical page view
 // VsmReceiverDebugPhysicalPageId, an id to colour.
 static const uint kVsmDebugViewNone = 0xFFFFFFFFu;
