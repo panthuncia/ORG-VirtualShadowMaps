@@ -14,16 +14,21 @@ cmake_minimum_required(VERSION 3.21)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     project(ORGVirtualShadows LANGUAGES C CXX)
     enable_testing()
-    # Standalone, OpenRenderGraph comes from a source tree (the repository's submodule by default).
-    set(ORGVSM_OPENRENDERGRAPH_DIR "${CMAKE_CURRENT_LIST_DIR}/external/OpenRenderGraph" CACHE PATH "OpenRenderGraph source tree")
-    if(NOT TARGET OpenRenderGraph::OpenRenderGraph)
-        add_subdirectory("${ORGVSM_OPENRENDERGRAPH_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/_deps/OpenRenderGraph")
-    endif()
-    set(ORGVSM_MODULE_SERVICES_DIR "${CMAKE_CURRENT_LIST_DIR}/external/ORGModuleServices" CACHE PATH "ORGModuleServices source tree")
-    if(NOT TARGET ORGModuleServices::ORGModuleServices)
-        add_subdirectory("${ORGVSM_MODULE_SERVICES_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/_deps/ORGModuleServices")
-    endif()
 endif()
+
+# OpenRenderGraph and ORGModuleServices: the host's targets, or the source trees ORG_OPENRENDERGRAPH_DIR and ORG_MODULE_SERVICES_DIR
+# name (the same two variables for every ORG module).
+if(NOT TARGET ORGModuleServices::ORGModuleServices)
+    set(ORG_MODULE_SERVICES_DIR "" CACHE PATH "ORGModuleServices source tree")
+    if(NOT EXISTS "${ORG_MODULE_SERVICES_DIR}/cmake/OrgModule.cmake")
+        message(FATAL_ERROR "ORGVirtualShadows needs ORGModuleServices, and there is no target ORGModuleServices::ORGModuleServices. Either add "
+            "OpenRenderGraph and ORGModuleServices to the build before ORGVirtualShadows, or set ORG_MODULE_SERVICES_DIR to its source tree "
+            "(https://github.com/panthuncia/ORGModuleServices); it is \"${ORG_MODULE_SERVICES_DIR}\".")
+    endif()
+    set(ORG_MODULE_SERVICES_CMAKE_DIR "${ORG_MODULE_SERVICES_DIR}/cmake")
+endif()
+include("${ORG_MODULE_SERVICES_CMAKE_DIR}/OrgModule.cmake")
+org_module_dependencies(ORGVirtualShadows)
 
 add_library(VsmCore STATIC
     include/ORGVirtualShadowMaps/VsmTypes.h
@@ -125,13 +130,7 @@ endif()
 # The page management also includes the host's view interface, "VsmHost/vsm_view.hlsli", from the host's shader root
 # (the contract is documented in BasicRenderer's copy, shaders/host/vsm/vsm_view.hlsli).
 set(VSM_SHADER_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/shaders")
-if(DEFINED ORG_MODULE_SERVICES_SHADER_DIR)
-    set(VSM_ORG_MODULE_SHADER_DIR "${ORG_MODULE_SERVICES_SHADER_DIR}")
-elseif(DEFINED ORGVSM_MODULE_SERVICES_DIR)
-    set(VSM_ORG_MODULE_SHADER_DIR "${ORGVSM_MODULE_SERVICES_DIR}/shaders")
-else()
-    set(VSM_ORG_MODULE_SHADER_DIR "${CMAKE_CURRENT_LIST_DIR}/../../ORGModuleServices/shaders")
-endif()
+set(VSM_ORG_MODULE_SHADER_DIR "${ORG_MODULE_SERVICES_SHADER_DIR}")
 set(VSM_SHADER_FILES
     "${VSM_SHADER_SOURCE_DIR}/vsmClipmap.hlsli"
     "${VSM_SHADER_SOURCE_DIR}/vsmDepth.hlsli"
@@ -170,39 +169,17 @@ set(VSM_SHADER_ORG_MODULE_FILES
 target_sources(VsmCore PRIVATE ${VSM_SHADER_FILES})
 set_source_files_properties(${VSM_SHADER_FILES} PROPERTIES HEADER_FILE_ONLY ON)
 
-# The lists are kept as global properties, because hosts call vsm_stage_module_shaders from their own directories.
-foreach(_vsmList VSM_SHADER_FILES VSM_SHADER_ROOT_CONSTANT_HEADERS VSM_SHADER_ORG_MODULE_FILES)
-    set_property(GLOBAL PROPERTY ${_vsmList} ${${_vsmList}})
-endforeach()
+org_module_shader_files(Vsm "" ${VSM_SHADER_FILES})
+org_module_shader_files(Vsm "VSM/RootConstants" ${VSM_SHADER_ROOT_CONSTANT_HEADERS})
+org_module_shader_files(Vsm "ORGModuleServices/Modules" ${VSM_SHADER_ORG_MODULE_FILES})
 
 # vsm_stage_module_shaders(<target> <stage dir>): stages the VSM's shaders into <stage dir> before <target> builds.
 function(vsm_stage_module_shaders target stage_dir)
-    foreach(_vsmList VSM_SHADER_FILES VSM_SHADER_ROOT_CONSTANT_HEADERS VSM_SHADER_ORG_MODULE_FILES)
-        get_property(${_vsmList} GLOBAL PROPERTY ${_vsmList})
-    endforeach()
-    string(MAKE_C_IDENTIFIER "${target}" _id)
-    set(_stamp "${CMAKE_CURRENT_BINARY_DIR}/${_id}_VsmShaders.stamp")
-    add_custom_command(
-        OUTPUT "${_stamp}"
-        COMMAND "${CMAKE_COMMAND}" -E make_directory "${stage_dir}/VSM/RootConstants"
-        COMMAND "${CMAKE_COMMAND}" -E make_directory "${stage_dir}/ORGModuleServices/Modules"
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${VSM_SHADER_FILES} "${stage_dir}"
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${VSM_SHADER_ROOT_CONSTANT_HEADERS} "${stage_dir}/VSM/RootConstants"
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${VSM_SHADER_ORG_MODULE_FILES} "${stage_dir}/ORGModuleServices/Modules"
-        COMMAND "${CMAKE_COMMAND}" -E touch "${_stamp}"
-        DEPENDS ${VSM_SHADER_FILES} ${VSM_SHADER_ROOT_CONSTANT_HEADERS} ${VSM_SHADER_ORG_MODULE_FILES}
-        COMMENT "Staging the virtual shadow map shaders for ${target}"
-        VERBATIM)
-    add_custom_target(${_id}_VsmShaders DEPENDS "${_stamp}")
-    add_dependencies(${target} ${_id}_VsmShaders)
+    org_module_stage_shaders(Vsm "${target}" "${stage_dir}")
 endfunction()
 
-# The boundary: nothing here includes a host's headers (BasicRenderer/...) or a writer's (ORGClusterLOD/..., ORGHair/...), or names a
-# host resource (cmake/VsmModuleBoundaryAudit.cmake).
-# add_test splits ";" lists, so the pending paths travel "|"-separated.
-string(REPLACE ";" "|" _vsmPendingPaths "${VSM_PENDING_DIRS}")
-add_test(NAME VsmModuleBoundaryAudit
-    COMMAND "${CMAKE_COMMAND}"
-        "-DVSM_MODULE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
-        "-DVSM_PENDING_DIRS=${_vsmPendingPaths}"
-        -P "${CMAKE_CURRENT_LIST_DIR}/cmake/VsmModuleBoundaryAudit.cmake")
+# The boundary: nothing here includes a host's or another module's headers, or names a host resource.
+org_module_switch(ORGVSM_BUILD_TESTS "Build ORGVirtualShadows's tests")
+if(ORGVSM_BUILD_TESTS)
+    org_module_boundary_audit(VsmModuleBoundaryAudit INCLUDE_PREFIX ORGVirtualShadowMaps/ SHADER_PREFIXES VsmShaders/ ORGModuleServices/ VsmHost/vsm_)
+endif()

@@ -56,6 +56,16 @@ and is written into `Vsm::Frame`.
 
 ## Building
 
-As a subdirectory of a host that already has `OpenRenderGraph::OpenRenderGraph`, or on its own with
-`ORGVSM_OPENRENDERGRAPH_DIR` naming an OpenRenderGraph source tree. Targets: `VsmCore` (`ORGVirtualShadows::Core`). Test:
-`VsmModuleBoundaryAudit`.
+As a subdirectory of a host that already has `OpenRenderGraph::OpenRenderGraph` and `ORGModuleServices::ORGModuleServices`, or on its own:
+
+```powershell
+cmake -S . -B build -DORG_MODULE_SERVICES_DIR=<ORGModuleServices> -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake
+```
+
+OpenRenderGraph, BasicRHI, BasicTelemetry and tree-sitter-hlsl are looked for beside ORGModuleServices. When they are elsewhere, name them with
+`ORG_OPENRENDERGRAPH_DIR`, `ORG_BASICRHI_DIR`, `ORG_BASIC_TELEMETRY_DIR` and `ORG_MODULE_SERVICES_TREE_SITTER_HLSL_DIR`. These variables are the same
+for every ORG module, and work in a host's build too. All of them are at `https://github.com/panthuncia/<name>`. Their packages, as vcpkg names them: spdlog,
+flecs, boost-container-hash, directxmath, directx-headers, vulkan-headers (also with the Vulkan backend off), tracy, tbb and tree-sitter.
+
+Targets: `VsmCore` (`ORGVirtualShadows::Core`). `ORGVSM_BUILD_TESTS` builds the test `VsmModuleBoundaryAudit`: on by default on its own, off in a
+host.
