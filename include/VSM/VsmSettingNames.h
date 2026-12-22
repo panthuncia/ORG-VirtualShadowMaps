@@ -30,6 +30,9 @@ inline constexpr uint32_t VsmReceiverSubpageModeOff = 0u;
 inline constexpr uint32_t VsmReceiverSubpageMode4x4 = 4u;
 inline constexpr uint32_t VsmReceiverSubpageMode8x8 = 8u;
 inline constexpr const char* VsmDirectionalDynamicContentFilterSettingName = "clodDirectionalVirtualShadowDynamicContentFilter";
+// How far the sun turns, in degrees, before its cached shadow pages are rendered again from its new direction; 0 follows it
+// exactly. Read by the host, which holds the direction (VSM/VsmLightDirection.h).
+inline constexpr const char* VsmDirectionalLightStepDegreesSettingName = "clodDirectionalVirtualShadowLightStepDegrees";
 inline constexpr const char* VsmDirectionalSourceAngleDegreesSettingName = "clodDirectionalVirtualShadowSourceAngleDegrees";
 // How many local light faces (a spot light is one, a point light six) get virtual shadow maps at once, at most
 // VsmMaxLocalFaceCount. 0 shadows no spot or point light.

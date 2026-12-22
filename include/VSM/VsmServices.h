@@ -12,7 +12,7 @@ class ITelemetryService;
 }
 
 // The host services the virtual shadow map's passes use, looked up once from the host (ORGModuleServices/Modules/). Pipelines
-// are required; settings and telemetry are optional (without a settings service no setting has a value).
+// are required; settings and telemetry are optional (without a settings service every setting has its declared default).
 namespace vsm {
 
 struct Services {
@@ -30,12 +30,17 @@ struct Services {
     std::optional<bool> TryGetBool(std::string_view id) const;
     std::optional<int64_t> TryGetInt(std::string_view id) const;
     std::optional<double> TryGetFloat(std::string_view id) const;
+
+    // What the VSM reads its own settings with: the value as above, else the default the VSM declares it with
+    // (VSM/VsmSettings.h). Throws std::logic_error naming the setting when the VSM declares none of that name and kind.
+    bool GetBool(std::string_view id) const;
+    int64_t GetInt(std::string_view id) const;
+    double GetFloat(std::string_view id) const;
 };
 
 struct ResolutionSettings;
 
-// The resolution settings (VSM/VsmLayout.h) as the host's settings service holds them. Throws std::bad_optional_access when
-// one is missing.
+// The resolution settings (VSM/VsmLayout.h) as the host's settings service holds them, or their declared defaults.
 ResolutionSettings ReadResolutionSettings(const Services& services);
 
 } // namespace vsm

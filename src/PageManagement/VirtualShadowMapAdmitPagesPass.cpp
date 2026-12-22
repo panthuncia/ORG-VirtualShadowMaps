@@ -68,9 +68,9 @@ VirtualShadowMapAdmitPagesFrame VirtualShadowMapAdmitPagesPass::Prepare(
     VirtualShadowMapAdmitPagesFrame frame{};
     const auto upgrades = m_upgradeQueue.Pending();
     frame.pageTableResolution = vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services)).pageTableResolution;
-    frame.normalBudget = static_cast<uint32_t>(m_services.TryGetInt(VsmDirectionalPageRenderBudgetSettingName).value());
-    frame.upgradeBudget = static_cast<uint32_t>(m_services.TryGetInt(VsmDirectionalUpgradePageRenderBudgetSettingName).value());
-    frame.upgradeCooldownFrames = static_cast<uint32_t>(m_services.TryGetInt(VsmUpgradeCooldownFramesSettingName).value());
+    frame.normalBudget = static_cast<uint32_t>(m_services.GetInt(VsmDirectionalPageRenderBudgetSettingName));
+    frame.upgradeBudget = static_cast<uint32_t>(m_services.GetInt(VsmDirectionalUpgradePageRenderBudgetSettingName));
+    frame.upgradeCooldownFrames = static_cast<uint32_t>(m_services.GetInt(VsmUpgradeCooldownFramesSettingName));
     frame.upgrades.reserve(upgrades.size());
     for (const auto& entry : upgrades) {
         const auto& work = entry->work;

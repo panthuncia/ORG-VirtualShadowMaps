@@ -32,6 +32,7 @@ add_library(VsmCore STATIC
     include/VSM/VsmWriter.h
     include/VSM/VsmNames.h
     include/VSM/VsmLayout.h
+    include/VSM/VsmLightDirection.h
     include/VSM/VsmSettingNames.h
     include/VSM/VsmRootConstants.h
     include/VSM/VsmServices.h

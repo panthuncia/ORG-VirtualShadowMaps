@@ -2,7 +2,10 @@
 
 #include <algorithm>
 
+#include <spdlog/spdlog.h>
+
 #include <VSM/VsmLayout.h>
+#include <VSM/VsmLightDirection.h>
 #include <VSM/VsmServices.h>
 #include <VSM/VsmSettingNames.h>
 
@@ -39,11 +42,44 @@ org::modules::SettingDesc Flag(const char* id, bool value, const char* descripti
     return Desc(id, org::modules::SettingType::Bool, org::modules::SettingValue{ value }, description);
 }
 
+org::modules::SettingDesc LightStep()
+{
+    auto desc = Real(VsmDirectionalLightStepDegreesSettingName, VsmDefaultDirectionalLightStepDegrees,
+        "How far the sun turns before its shadows are rendered again, degrees; 0 follows it exactly.");
+    desc.minimum = 0.0;
+    desc.maximum = kMaxLightStepDegrees;
+    return desc;
+}
+
+org::modules::SettingDesc SkinnedClipmapOverride()
+{
+    auto desc = Desc(VsmSkinnedShadowDynamicClipmapCountOverrideSettingName, org::modules::SettingType::Int,
+        org::modules::SettingValue{ int64_t{ -1 } }, "Clipmaps the dynamic skinned shadow casters render into; -1 keeps the computed count.");
+    desc.minimum = -1.0;
+    return desc;
+}
+
 } // namespace
 
 std::vector<org::modules::SettingDesc> MakeSettingDescs()
 {
     return {
+        Flag(VsmDisableVirtualShadowPageCachingSettingName, false, "Re-renders every virtual shadow page each frame."),
+        Count(VsmDirectionalMaxBackingResolutionSettingName, VsmDefaultBackingResolution, "Directional VSM backing resolution."),
+        Count(VsmDirectionalMaxPhysicalPagesSettingName, 4096u, "Directional VSM physical pages."),
+        Real(VsmDirectionalLodBiasSettingName, VsmDefaultDirectionalLodBias, "Directional VSM texel density bias, in mips."),
+        Flag(VsmDirectionalAutoLodBiasSettingName, true, "Automatic directional VSM LOD bias from the page budget."),
+        Real(VsmDirectionalAutoLodBiasScaleSettingName, 1.0f, "Scale of the automatic bias."),
+        Count(VsmDirectionalPageRenderBudgetSettingName, 500u, "New and invalidated pages rendered per frame; 0 is unlimited."),
+        Count(VsmDirectionalUpgradePageRenderBudgetSettingName, 500u, "Pages re-rendered per frame for upgrades; 0 is unlimited."),
+        Count(VsmUpgradeCooldownFramesSettingName, 8u, "Frames a page waits before an upgrade renders it again; 0 disables."),
+        Count(VsmDirectionalReceiverSubpageModeSettingName, VsmReceiverSubpageModeOff, "Receiver subpage mode."),
+        Flag(VsmDirectionalDynamicContentFilterSettingName, false, "Filters dynamic content from the directional VSM."),
+        LightStep(),
+        Real(VsmLocalLodBiasSettingName, VsmDefaultLocalLodBias, "Local VSM LOD bias, mips."),
+        Real(VsmLocalMovingLodBiasSettingName, VsmDefaultLocalMovingLodBias, "Local VSM coarsening for moving lights, mips."),
+        Flag(VsmLocalForceInvalidateSettingName, false, "Invalidates every local VSM face each frame."),
+        SkinnedClipmapOverride(),
         Count(VsmDirectionalSmrtRayCountDirectionalSettingName, VsmDefaultSmrtRayCountDirectional, "SMRT rays per pixel."),
         Count(VsmDirectionalSmrtSamplesPerRayDirectionalSettingName, VsmDefaultSmrtSamplesPerRayDirectional, "SMRT samples per ray."),
         Real(VsmDirectionalSmrtMaxRayAngleFromLightDegreesSettingName, VsmDefaultSmrtMaxRayAngleFromLightDegrees,
@@ -63,44 +99,41 @@ std::vector<org::modules::SettingDesc> MakeSettingDescs()
     };
 }
 
+const org::modules::SettingDesc* FindSettingDesc(std::string_view id)
+{
+    static const std::vector<org::modules::SettingDesc> descs = MakeSettingDescs();
+    const auto found = std::find_if(descs.begin(), descs.end(), [&](const auto& desc) { return desc.id == id; });
+    return found == descs.end() ? nullptr : &*found;
+}
+
 size_t RegisterSettings(const Services& services)
 {
     if (!services.settings) return 0u;
     size_t refused = 0u;
     for (const auto& desc : MakeSettingDescs()) {
-        if (!services.settings->RegisterSetting(desc)) ++refused;
+        if (services.settings->RegisterSetting(desc)) continue;
+        ++refused;
+        spdlog::warn("VSM setting '{}' was refused by the module host", desc.id);
     }
     return refused;
 }
 
 ReceiverSettings ReadReceiverSettings(const Services& services)
 {
-    const auto count = [&](const char* id, uint32_t fallback) {
-        const int64_t value = services.TryGetInt(id).value_or(fallback);
-        return static_cast<uint32_t>(std::clamp<int64_t>(value, 0, 0xFFFFFFFFll));
-    };
-    const auto real = [&](const char* id, float fallback) {
-        return static_cast<float>(services.TryGetFloat(id).value_or(fallback));
-    };
+    const auto count = [&](const char* id) { return static_cast<uint32_t>(std::clamp<int64_t>(services.GetInt(id), 0, 0xFFFFFFFFll)); };
+    const auto real = [&](const char* id) { return static_cast<float>(services.GetFloat(id)); };
     ReceiverSettings result;
-    result.smrtRayCount = (std::min)(count(VsmDirectionalSmrtRayCountDirectionalSettingName, VsmDefaultSmrtRayCountDirectional), 0xFFFFu);
-    result.smrtSamplesPerRay =
-        (std::min)(count(VsmDirectionalSmrtSamplesPerRayDirectionalSettingName, VsmDefaultSmrtSamplesPerRayDirectional), 0xFFFFu);
-    result.smrtMaxRayAngleFromLightDegrees =
-        real(VsmDirectionalSmrtMaxRayAngleFromLightDegreesSettingName, VsmDefaultSmrtMaxRayAngleFromLightDegrees);
-    result.smrtMaxLateralTexels = real(VsmDirectionalSmrtMaxLateralTexelsSettingName, VsmDefaultSmrtMaxLateralTexels);
-    result.smrtMaxTraceDistanceWorld = real(VsmDirectionalSmrtMaxTraceDistanceWorldSettingName, VsmDefaultSmrtMaxTraceDistanceWorld);
-    result.smrtRayLengthScale = real(VsmDirectionalSmrtRayLengthScaleDirectionalSettingName, VsmDefaultSmrtRayLengthScaleDirectional);
-    result.receiverTraceEnabled =
-        services.TryGetBool(VsmDirectionalReceiverTraceEnabledSettingName).value_or(VsmDefaultReceiverTraceEnabled);
-    result.receiverTraceSampleCount =
-        std::clamp(count(VsmDirectionalReceiverTraceSampleCountSettingName, VsmDefaultReceiverTraceSampleCount), 1u, 32u);
-    result.receiverTraceMaxDistanceWorld =
-        (std::max)(real(VsmDirectionalReceiverTraceMaxDistanceWorldSettingName, VsmDefaultReceiverTraceMaxDistanceWorld), 0.0f);
-    result.receiverTraceUncertaintyScale =
-        (std::max)(real(VsmDirectionalReceiverTraceUncertaintyScaleSettingName, VsmDefaultReceiverTraceUncertaintyScale), 0.0f);
-    result.receiverTraceDepthSafetyScale =
-        (std::max)(real(VsmDirectionalReceiverTraceDepthSafetyScaleSettingName, VsmDefaultReceiverTraceDepthSafetyScale), 0.0f);
+    result.smrtRayCount = (std::min)(count(VsmDirectionalSmrtRayCountDirectionalSettingName), 0xFFFFu);
+    result.smrtSamplesPerRay = (std::min)(count(VsmDirectionalSmrtSamplesPerRayDirectionalSettingName), 0xFFFFu);
+    result.smrtMaxRayAngleFromLightDegrees = real(VsmDirectionalSmrtMaxRayAngleFromLightDegreesSettingName);
+    result.smrtMaxLateralTexels = real(VsmDirectionalSmrtMaxLateralTexelsSettingName);
+    result.smrtMaxTraceDistanceWorld = real(VsmDirectionalSmrtMaxTraceDistanceWorldSettingName);
+    result.smrtRayLengthScale = real(VsmDirectionalSmrtRayLengthScaleDirectionalSettingName);
+    result.receiverTraceEnabled = services.GetBool(VsmDirectionalReceiverTraceEnabledSettingName);
+    result.receiverTraceSampleCount = std::clamp(count(VsmDirectionalReceiverTraceSampleCountSettingName), 1u, 32u);
+    result.receiverTraceMaxDistanceWorld = (std::max)(real(VsmDirectionalReceiverTraceMaxDistanceWorldSettingName), 0.0f);
+    result.receiverTraceUncertaintyScale = (std::max)(real(VsmDirectionalReceiverTraceUncertaintyScaleSettingName), 0.0f);
+    result.receiverTraceDepthSafetyScale = (std::max)(real(VsmDirectionalReceiverTraceDepthSafetyScaleSettingName), 0.0f);
     return result;
 }
 

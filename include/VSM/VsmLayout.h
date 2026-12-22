@@ -54,6 +54,7 @@ inline constexpr uint32_t VsmMaxPhysicalPageCount =
     VsmMaxPhysicalAtlasPagesWide * VsmMaxPhysicalAtlasPagesHigh;
 inline constexpr float VsmDefaultDirectionalLodBias = 1.2f;
 inline constexpr float VsmDefaultDirectionalSourceAngleDegrees = 6.0f;
+inline constexpr float VsmDefaultDirectionalLightStepDegrees = 0.25f;
 inline constexpr uint32_t VsmDefaultLocalMaxFaces = 24u;
 inline constexpr float VsmDefaultLocalLodBias = 0.0f;
 inline constexpr float VsmDefaultLocalMovingLodBias = 1.0f;
@@ -406,11 +407,14 @@ struct VsmFrameInfo
     float receiverTraceUncertaintyScale = 0.0f;
     float receiverTraceDepthSafetyScale = 0.0f;
     uint32_t pad0 = 0u;
+    // The direction the sun's pages are rendered from (its clipmap cameras'), which the receiver traces along; zero without one.
+    DirectX::XMFLOAT3 directionalLightDirection{};
+    uint32_t pad1 = 0u;
     // The primary view's camera.
     VsmMainCameraInfo primary{};
 };
 
-static_assert(sizeof(VsmFrameInfo) == 624u, "VsmFrameInfo size must match HLSL");
+static_assert(sizeof(VsmFrameInfo) == 640u, "VsmFrameInfo size must match HLSL");
 
 // Vsm::SliceCameras, one per page table slice (VsmMaxSliceCount): the camera that renders the slice, which the setup pass
 // uploads from the host's views. Both slices of a local face hold that face's camera; an unused slice is all zero. The

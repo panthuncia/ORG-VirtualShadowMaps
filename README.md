@@ -20,6 +20,29 @@ them (`vsm::Extension` over a per-build `vsm::Build`, `include/VSM/VsmExtension.
 writer's passes, CLod's shadow variant included: it is a plain `vsm::IWriter` whose raster is CLod's culling and raster
 chain.
 
+## Settings
+
+The settings service is optional. The module declares its settings (`src/VsmSettings.cpp`, ids in `VSM/VsmSettingNames.h`), and
+that declaration is the only place a default is written: a host without the service, or one that refuses a setting, gets the
+declared default. Reading an id nobody declared is an error that names it.
+
+## A light that turns
+
+Pages are cached across frames, so they agree only if they were all rendered from one light direction. The setup pass
+compares the direction of this frame's clipmap cameras with the one the cached pages were rendered from, and starts the cache
+over when they differ by more than float noise. A host that builds its cameras from a turning light's true direction gets
+correct shadows and renders every page again on every frame.
+
+`VSM/VsmLightDirection.h` avoids that cost: `vsm::HoldShadowDirection` returns a direction that stays still until the light has
+turned a step from it, then takes the light's true direction at that moment (a jump takes effect at once). The caller keeps
+one `ShadowDirectionHold` per light and makes it new for another light and when the graph is made again.
+
+- Build the light's clipmap cameras, and any culling or invalidation of your own for them, from the held direction. The module
+  takes it from the cameras for marking, page rendering and the receiver (`VsmFrameInfo::directionalLightDirection`).
+- Shade (N.L, the BRDF, the sky) and trace rays with the true direction.
+- The step is the setting `clodDirectionalVirtualShadowLightStepDegrees`: 0.25 degrees by default, 0 to follow the light
+  exactly, at most 10. BasicRenderer's `LightManager` is an example.
+
 ## Shaders
 
 A host compiles the shaders at run time. `vsm_stage_module_shaders(<target> <dir>)` copies them into `<dir>` (the shaders,

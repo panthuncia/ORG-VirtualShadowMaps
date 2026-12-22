@@ -1,5 +1,6 @@
 #pragma once
 
+#include <VSM/VsmLightDirection.h>
 #include <VSM/VsmServices.h>
 #include <VSM/VsmTypes.h>
 #include <VSM/VsmFrame.h>
@@ -98,11 +99,10 @@ private:
         m_previousClipmapPageOffsetX{};
     std::array<int64_t, VsmMaxSupportedClipmapCount>
         m_previousClipmapPageOffsetY{};
-    DirectX::XMFLOAT3 m_previousDirectionalLightDirection{};
+    vsm::CachedPagesDirection m_cachedPagesDirection;
     DirectX::XMUINT2 m_previousRenderResolution{};
     uint32_t m_pendingRenderResolutionResetFrames = 0u;
     bool m_previousClipmapInfosValid = false;
-    bool m_previousDirectionalLightDirectionValid = false;
     bool m_previousRenderResolutionValid = false;
     bool m_previousMarkCameraValid = false;
     bool m_warnedViewRowOverflow = false;

@@ -62,7 +62,7 @@ VirtualShadowMapAllocatePagesFrame VirtualShadowMapAllocatePagesPass::Prepare(
     const VirtualShadowMapAllocatePagesBindings&, const org::PassPrepareContext&) const {
     const auto config = vsm::ResolveResolutionConfig(vsm::ReadResolutionSettings(m_services));
     return {config.pageTableResolution, config.maxPhysicalPages,
-        static_cast<uint32_t>(m_services.TryGetInt(VsmDirectionalPageRenderBudgetSettingName).value())};
+        static_cast<uint32_t>(m_services.GetInt(VsmDirectionalPageRenderBudgetSettingName))};
 }
 
 void VirtualShadowMapAllocatePagesPass::Record(const VirtualShadowMapAllocatePagesBindings& bindings,

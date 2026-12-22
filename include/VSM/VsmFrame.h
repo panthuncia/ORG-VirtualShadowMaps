@@ -22,8 +22,10 @@ struct FrameView {
 };
 
 // The shadowed lights: each names its shadow views (FrameView::id), one per clipmap level or face.
+// A directional light's cameras look along the direction its shadows are rendered from, and the VSM takes it from them: when it
+// changes, every cached page is rendered again. A host whose light turns slowly holds it (VSM/VsmLightDirection.h).
 struct DirectionalLight {
-    float direction[3] = {0.0f, 0.0f, 0.0f};
+    float direction[3] = {0.0f, 0.0f, 0.0f};  // the cameras' direction; informative
     std::vector<uint64_t> viewIds;
 };
 struct LocalLight {

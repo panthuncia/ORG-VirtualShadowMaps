@@ -45,7 +45,7 @@ VirtualShadowMapClearPagesBindings VirtualShadowMapClearPagesPass::Declare(org::
         builder.UnorderedAccess(m_dirtyPageFlagsBuffer), builder.UnorderedAccess(m_pageTableTexture, {static_cast<uint32_t>(org::UAVViewType::Texture2DArrayFull)}),
         builder.UnorderedAccess(m_pageMetadataBuffer), builder.ShaderResource(m_clipmapInfoBuffer),
         builder.UnorderedAccess(m_statsBuffer),
-        m_services.TryGetBool(VsmDirectionalDynamicContentFilterSettingName).value()};
+        m_services.GetBool(VsmDirectionalDynamicContentFilterSettingName)};
 }
 
 void VirtualShadowMapClearPagesPass::Initialize()

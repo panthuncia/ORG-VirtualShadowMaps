@@ -105,10 +105,10 @@ bool NearlyEqualFloat(float lhs, float rhs, float epsilon = 1.0e-5f)
     return std::abs(lhs - rhs) <= epsilon * std::max(std::max(std::abs(lhs), std::abs(rhs)), 1.0f);
 }
 
-bool NearlyEqualDirection(const DirectX::XMFLOAT3& lhs, const DirectX::XMFLOAT3& rhs, float cosineThreshold = 0.9999f)
+// The direction an orthographic view looks along (right-handed, row vectors): what the light's pages are rendered from.
+DirectX::XMFLOAT3 ViewDirection(const DirectX::XMMATRIX& view)
 {
-    const float dot = lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
-    return dot >= cosineThreshold;
+    return DirectX::XMFLOAT3(-DirectX::XMVectorGetZ(view.r[0]), -DirectX::XMVectorGetZ(view.r[1]), -DirectX::XMVectorGetZ(view.r[2]));
 }
 
 bool ClipmapStructureEquals(const VsmClipmapInfo& lhs, const VsmClipmapInfo& rhs)
@@ -202,7 +202,7 @@ void VirtualShadowMapSetupPass::Initialize() {}
 void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& executionContext)
 {
     const bool disableVirtualShadowPageCaching =
-        m_services.TryGetBool(VsmDisableVirtualShadowPageCachingSettingName).value();
+        m_services.GetBool(VsmDisableVirtualShadowPageCachingSettingName);
     const auto frame = vsm::ReadFrame(executionContext.hostData);
     const bool renderResolutionChanged =
         frame != nullptr &&
@@ -290,8 +290,6 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
         const auto& publishedLights = frame->lights;
         if (publishedLights && !publishedLights->directional.empty()) {
             const auto& lightViewInfo = publishedLights->directional.front();
-            currentDirectionalLightDirection = DirectX::XMFLOAT3(lightViewInfo.direction);
-            currentDirectionalLightDirectionValid = true;
             const uint32_t clipmapCount = std::min<uint32_t>(
                 static_cast<uint32_t>(lightViewInfo.viewIds.size()),
                 VsmMaxSupportedClipmapCount);
@@ -307,7 +305,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
 			const float skinnedShadowRadius = (std::max)(
 				configuredSkinnedShadowRadius, casterDynamicShadowRadius);
 			const int32_t dynamicClipmapOverride =
-				static_cast<int32_t>(m_services.TryGetInt(VsmSkinnedShadowDynamicClipmapCountOverrideSettingName).value());
+				static_cast<int32_t>(m_services.GetInt(VsmSkinnedShadowDynamicClipmapCountOverrideSettingName));
 			const uint32_t clampedOverride = dynamicClipmapOverride < 0
 				? 0u
 				: (std::min)(static_cast<uint32_t>(dynamicClipmapOverride), clipmapCount);
@@ -373,6 +371,12 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
                     viewCamera.zFar - viewCamera.zNear,
                     1.0e-6f);
 
+                // The direction comes from the cameras too: the light table's may trail them.
+                if (!currentDirectionalLightDirectionValid) {
+                    currentDirectionalLightDirection = ViewDirection(viewCamera.view);
+                    currentDirectionalLightDirectionValid = true;
+                }
+
                 sliceCameras[clipmapIndex].view = viewCamera.view;
                 sliceCameras[clipmapIndex].projection = viewCamera.unjitteredProjection;
                 sliceCameras[clipmapIndex].viewProjection = viewCamera.viewProjection;
@@ -406,9 +410,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
         }
     }
 
-    if (currentDirectionalLightDirectionValid &&
-        m_previousDirectionalLightDirectionValid &&
-        !NearlyEqualDirection(currentDirectionalLightDirection, m_previousDirectionalLightDirection)) {
+    if (currentDirectionalLightDirectionValid && m_cachedPagesDirection.Changed(currentDirectionalLightDirection)) {
         m_resetReasonLightDirectionChanged = true;
         m_resetResources = true;
     }
@@ -438,8 +440,8 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
 
     std::copy_n(clipmapInfos.begin(), VsmMaxSupportedClipmapCount, m_previousClipmapInfos.begin());
     m_previousClipmapInfosValid = true;
-    m_previousDirectionalLightDirection = currentDirectionalLightDirection;
-    m_previousDirectionalLightDirectionValid = currentDirectionalLightDirectionValid;
+    if (currentDirectionalLightDirectionValid) m_cachedPagesDirection.FrameSetUp(currentDirectionalLightDirection, m_resetResources);
+    frameInfo.directionalLightDirection = currentDirectionalLightDirection;
     if (frame) {
         m_previousRenderResolution = DirectX::XMUINT2(frame->renderWidth, frame->renderHeight);
         m_previousRenderResolutionValid = true;
@@ -453,11 +455,11 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
     }
     uint32_t activeLocalFaceCount = 0u;
     std::array<bool, VsmMaxLocalFaceCount> localFaceSeen{};
-    const float localLodBias = static_cast<float>(m_services.TryGetFloat(VsmLocalLodBiasSettingName).value());
+    const float localLodBias = static_cast<float>(m_services.GetFloat(VsmLocalLodBiasSettingName));
     const float localMovingLodBias =
-        static_cast<float>(m_services.TryGetFloat(VsmLocalMovingLodBiasSettingName).value());
+        static_cast<float>(m_services.GetFloat(VsmLocalMovingLodBiasSettingName));
     const bool forceLocalInvalidation =
-        m_services.TryGetBool(VsmLocalForceInvalidateSettingName).value();
+        m_services.GetBool(VsmLocalForceInvalidateSettingName);
     const auto& publishedLocalLights = frame ? frame->lights : nullptr;
     if (publishedLocalLights) {
         // As for the sun's clips: skinned and wind-deformed casters render into a face's dynamic layer every frame only
@@ -595,9 +597,9 @@ VirtualShadowMapSetupFrame VirtualShadowMapSetupPass::Prepare(
         ((m_resetReasonNoPreviousState ? 1u : 0u) << VSM_SETUP_RESET_REASON_NO_PREVIOUS_STATE_BIT) |
         ((m_resetReasonStructureMismatch ? 1u : 0u) << VSM_SETUP_RESET_REASON_STRUCTURE_MISMATCH_BIT) |
         ((m_resetReasonLightDirectionChanged ? 1u : 0u) << VSM_SETUP_RESET_REASON_LIGHT_DIRECTION_CHANGED_BIT) |
-        ((m_services.TryGetBool(VsmDirectionalAutoLodBiasSettingName).value() ? 1u : 0u) << VSM_SETUP_AUTO_BIAS_ENABLED_BIT) |
+        ((m_services.GetBool(VsmDirectionalAutoLodBiasSettingName) ? 1u : 0u) << VSM_SETUP_AUTO_BIAS_ENABLED_BIT) |
         ((m_feedbackRecoveryRefresh ? 1u : 0u) << VSM_SETUP_FEEDBACK_RECOVERY_REFRESH_BIT);
-    frame.autoBiasScale = static_cast<float>(m_services.TryGetFloat(VsmDirectionalAutoLodBiasScaleSettingName).value());
+    frame.autoBiasScale = static_cast<float>(m_services.GetFloat(VsmDirectionalAutoLodBiasScaleSettingName));
     return frame;
 }
 

@@ -172,6 +172,8 @@ struct VsmFrameInfo
     float receiverTraceUncertaintyScale;
     float receiverTraceDepthSafetyScale;
     uint pad0;
+    float3 directionalLightDirection;  // the direction the sun's pages are rendered from
+    uint pad1;
     VsmMainCameraInfo primary;
 };
 

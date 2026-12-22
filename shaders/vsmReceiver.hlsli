@@ -5,7 +5,7 @@
 // (Vsm::Frame, Vsm::ClipmapInfo, Vsm::SliceCameras, Vsm::PageTable, Vsm::PhysicalPages, Vsm::PhysicalPageInfo) by its logical
 // names, which the host binds to its own (org::ModuleBindings); vsm::DeclareReceiverReads declares them for a pass.
 //
-//   float VsmDirectionalOcclusion(VsmReceiverInput, lightDirectionWS, sourceHalfAngleDegrees, blueNoise, collectClipComparison,
+//   float VsmDirectionalOcclusion(VsmReceiverInput, sourceHalfAngleDegrees, blueNoise, collectClipComparison,
 //                                 out VsmReceiverDebugInfo)                      the sun: lookup plus SMRT
 //   float VsmLocalOcclusion(firstSlice, positionWS, normalWS, pixelWorldSize, collectDebug, inout VsmReceiverDebugInfo)
 //                                                                                a spot or point light's faces
@@ -1187,12 +1187,12 @@ VsmReceiverLookupResult VsmReceiverLookupDirectionalOcclusion(
 }
 
 // A directional light's occlusion at a receiver (0 lit, 1 shadowed): the receiver's lookup, softened by SMRT when it is on and
-// the light has a source angle. lightDirectionWS is the light's direction of travel. blueNoise is the host's 2D blue noise
+// the light has a source angle. The rays follow the direction the pages were rendered from (VsmFrameInfo), which a host may hold
+// behind the light's true one (VSM/VsmLightDirection.h). blueNoise is the host's 2D blue noise
 // (its xy decorrelate the rays). With collectClipComparison (VsmDebugViewNeedsClipComparison) debugInfo also compares the
 // sampled clip with the next coarser one.
 float VsmDirectionalOcclusion(
     VsmReceiverInput input,
-    float3 lightDirectionWS,
     float sourceHalfAngleDegrees,
     Texture2D<float4> blueNoiseTex,
     bool collectClipComparison,
@@ -1209,7 +1209,7 @@ float VsmDirectionalOcclusion(
     Texture2D<uint> physicalPages = ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::PhysicalPages)];
 
     const uint activeClipmapCount = min(vsmFrame.directionalClipmapCount, kVsmClipmapCount);
-    const float3 lightToFrag = -lightDirectionWS;
+    const float3 lightToFrag = -vsmFrame.directionalLightDirection;
     // The receiver lookup is a single depth compare, and it is the shadow when SMRT is off or none of its rays is valid.
     // Taken at the receiver itself, a sloped surface compares against its own quantized depth and shows acne (bands across
     // lit surfaces), so the lookup moves off the surface along the normal by a few texels of the clipmap it reads.
@@ -1652,6 +1652,18 @@ float VsmDirectionalOcclusion(
     }
 
     return shadow;
+}
+
+// The same, for hosts that pass the light's direction: it is not used.
+float VsmDirectionalOcclusion(
+    VsmReceiverInput input,
+    float3 lightDirectionWS,
+    float sourceHalfAngleDegrees,
+    Texture2D<float4> blueNoiseTex,
+    bool collectClipComparison,
+    out VsmReceiverDebugInfo debugInfo)
+{
+    return VsmDirectionalOcclusion(input, sourceHalfAngleDegrees, blueNoiseTex, collectClipComparison, debugInfo);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

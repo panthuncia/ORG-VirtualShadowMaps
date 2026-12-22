@@ -301,8 +301,8 @@ void Build::MakeResources()
     r.markedBlocksCount = vsm::MakeStructuredBuffer(1, sizeof(uint32_t), true, false, false);
     r.markedBlocksCount->SetName(ResourceName("Marked Blocks Count Buffer"));
 
-    const uint32_t receiverSubpageMode = static_cast<uint32_t>(m_services.TryGetInt(
-        VsmDirectionalReceiverSubpageModeSettingName).value());
+    const uint32_t receiverSubpageMode = static_cast<uint32_t>(m_services.GetInt(
+        VsmDirectionalReceiverSubpageModeSettingName));
     if (receiverSubpageMode == VsmReceiverSubpageMode4x4 ||
         receiverSubpageMode == VsmReceiverSubpageMode8x8) {
         r.receiverSubpageMask = vsm::MakeStructuredBuffer(
