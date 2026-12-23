@@ -15,6 +15,7 @@ namespace org { class Buffer; class Resource; }
 namespace org::vsm {
 
 struct Services;
+struct SetupHistory; // the page management's own
 
 struct DirectionalAtlas {
     std::shared_ptr<org::Resource> contract;
@@ -32,11 +33,13 @@ struct DirectionalAtlas {
     uint32_t receiverHistoryWidth = 0;
     uint32_t receiverHistoryHeight = 0;
     // The page table and the dynamic and static physical pages. Not aliased. Made again (new objects) only when the backing
-    // resolution or the page count changes; the old ones go with the graphs that hold them. A new graph resets their contents
-    // on its first frame.
+    // resolution or the page count changes; the old ones go with the graphs that hold them. A new graph
+    // continues what they hold (setupHistory).
     std::shared_ptr<org::Resource> pageTable;
     std::shared_ptr<org::Resource> physicalPages;
     std::shared_ptr<org::Resource> staticPhysicalPages;
+    // What the setup pass remembers of the frames those pages were rendered in; made again with them.
+    std::shared_ptr<SetupHistory> setupHistory;
     uint32_t backingResolution = 0;
     uint32_t physicalPageCount = 0;
     // Upload-heap slots a writer maps from its own thread for page upgrade invalidations (CLod streaming). Persistent, so the
@@ -47,7 +50,7 @@ struct DirectionalAtlas {
     void InvalidateGpuState() {
         contract.reset(); clipmapInfo.reset(); frame.reset(); shadowCameras.reset();
         pageMetadata.reset(); stats.reset(); pageTable.reset(); physicalPages.reset();
-        staticPhysicalPages.reset(); upgradeUploadSlots.clear(); receiverHistory.reset();
+        staticPhysicalPages.reset(); setupHistory.reset(); upgradeUploadSlots.clear(); receiverHistory.reset();
         backingResolution = 0; physicalPageCount = 0; receiverHistoryWidth = 0; receiverHistoryHeight = 0;
         ++generation;
     }

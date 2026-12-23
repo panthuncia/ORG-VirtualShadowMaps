@@ -109,6 +109,7 @@ add_library(VsmCore STATIC
     src/PageManagement/VirtualShadowMapMarkPagesPass.h
     src/PageManagement/VirtualShadowMapResolveMarkedBlocksPass.cpp
     src/PageManagement/VirtualShadowMapResolveMarkedBlocksPass.h
+    src/PageManagement/VirtualShadowMapSetupHistory.h
     src/PageManagement/VirtualShadowMapSetupPass.cpp
     src/PageManagement/VirtualShadowMapSetupPass.h
 )

@@ -15,6 +15,7 @@
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
 #include "RenderPasses/Base/TypedRenderGraphPass.h"
 #include <ORGModuleServices/Modules/RecordHelpers.h>
+#include "PageManagement/VirtualShadowMapSetupHistory.h"
 
 namespace org { class Buffer; }
 namespace org { class PixelBuffer; }
@@ -56,7 +57,9 @@ public:
         // Cleared here each frame; writers set it when they could not draw everything.
         std::shared_ptr<org::Buffer> writersIncompleteBuffer,
         std::shared_ptr<org::vsm::WriterRegistry> virtualShadowCasters,
-        bool forceResetResources);
+        std::shared_ptr<org::vsm::SetupHistory> history,
+        std::shared_ptr<org::PixelBuffer> physicalPagesTexture,
+        std::shared_ptr<org::PixelBuffer> staticPhysicalPagesTexture);
 
     VirtualShadowMapSetupBindings Declare(org::PassBuilder& builder);
     void Initialize();
@@ -82,7 +85,6 @@ private:
     std::shared_ptr<org::Buffer> m_fallbackCandidateCountBuffer;
     std::shared_ptr<org::Buffer> m_writersIncompleteBuffer;
     std::shared_ptr<org::vsm::WriterRegistry> m_virtualShadowCasters;
-    bool m_forceResetResources = false;
     bool m_resetResources = false;
     bool m_resetReasonForced = false;
     bool m_resetReasonNoPreviousState = false;
@@ -90,34 +92,13 @@ private:
     bool m_resetReasonLightDirectionChanged = false;
     bool m_feedbackRecoveryRefresh = false;
 
-    // Temporal setup state belongs to this graph generation. Keeping it on the
-    // pass prevents a newly built graph from mutating history still selected by
-    // an older retained generation.
-    std::array<VsmClipmapInfo, VsmMaxSupportedClipmapCount>
-        m_previousClipmapInfos{};
-    std::array<int64_t, VsmMaxSupportedClipmapCount>
-        m_previousClipmapPageOffsetX{};
-    std::array<int64_t, VsmMaxSupportedClipmapCount>
-        m_previousClipmapPageOffsetY{};
-    org::vsm::CachedPagesDirection m_cachedPagesDirection;
-    DirectX::XMUINT2 m_previousRenderResolution{};
-    uint32_t m_pendingRenderResolutionResetFrames = 0u;
-    bool m_previousClipmapInfosValid = false;
-    bool m_previousRenderResolutionValid = false;
+    std::shared_ptr<org::PixelBuffer> m_physicalPagesTexture;       // read for its backing generation alone
+    std::shared_ptr<org::PixelBuffer> m_staticPhysicalPagesTexture; // as the dynamic pages
+    std::shared_ptr<org::vsm::SetupHistory> m_history;
+    bool m_firstSetup = true;
+    // The graph's: its first frame has no linear depth of the frame before.
     bool m_previousMarkCameraValid = false;
     bool m_warnedViewRowOverflow = false;
-    // The fixed atlas layout (virtual and page table resolutions, physical pages wide and high) the last frame used.
-    std::array<uint32_t, 4> m_previousAtlasLayout{};
-    // What each local light face rendered last frame. A face whose light or camera changed has its slices invalidated.
-    struct LocalFaceState {
-        bool valid = false;
-        uint32_t lightIndex = 0;
-        bool dynamicSkinned = false;
-        DirectX::XMFLOAT4X4 viewProjection{};
-        // Frames since the face's light last moved; UINT32_MAX for one that has not moved since it got the face.
-        uint32_t framesSinceMoved = UINT32_MAX;
-    };
-    std::array<LocalFaceState, VsmMaxLocalFaceCount> m_previousLocalFaces{};
 };
 
 } // namespace org::vsm

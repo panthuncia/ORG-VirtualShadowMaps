@@ -125,11 +125,6 @@ org::vsm::WriterContext Build::MakeWriterContext()
     return context;
 }
 
-bool Build::TakeResetRequest() noexcept
-{
-    return std::exchange(m_resetRequested, false);
-}
-
 void Build::MakeResources()
 {
     const auto Publish = [this](org::vsm::DiagnosticBuffer buffer, const auto& resource) {
@@ -172,7 +167,9 @@ void Build::MakeResources()
         r.pageTable = std::dynamic_pointer_cast<org::PixelBuffer>(atlas->pageTable);
         r.physicalPages = std::dynamic_pointer_cast<org::PixelBuffer>(atlas->physicalPages);
         r.staticPhysicalPages = std::dynamic_pointer_cast<org::PixelBuffer>(atlas->staticPhysicalPages);
+        r.setupHistory = atlas->setupHistory;
     }
+    if (!r.setupHistory) r.setupHistory = org::vsm::MakeSetupHistory();
     if (!r.pageTable) {
         r.pageTable = org::PixelBuffer::CreateSharedUnmaterialized(org::vsm::PageTableDescription());
         r.pageTable->SetName(ResourceName("Page Table"));
@@ -460,7 +457,9 @@ void Extension::AppendPrelude(std::vector<org::ExternalPassDesc>& outPasses)
             r.predictiveCandidateCount,
             r.writersIncomplete,
             writers,
-            m_build->TakeResetRequest()));
+            r.setupHistory,
+            r.physicalPages,
+            r.staticPhysicalPages));
     // The host binds the frame-begin anchor (BasicRenderer: after CLod streaming begins its frame).
     shadowSetupPassDesc.At(org::ExternalInsertPoint::After(std::string(org::vsm::kHostAnchorFrameBegin)));
     outPasses.push_back(std::move(shadowSetupPassDesc));

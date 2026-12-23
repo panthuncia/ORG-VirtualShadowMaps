@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <set>
 #include <vector>
 
 namespace org::vsm {
@@ -114,10 +115,23 @@ public:
     // takes it and refreshes conservatively for one frame.
     std::atomic<bool>& FeedbackRecoveryRequest() noexcept { return m_feedbackRecoveryRequest; }
 
+    // For a writer that leaves casters out of the pages it draws (their pipeline is still building): the pages count as drawn,
+    // so nothing would add the casters later. `what` names what was left out, the same in every graph (a pipeline's identity).
+    // Once the writer draws a `what` it left out before, the VSM's next setup starts the cache over. Any thread; call either for
+    // each `what` every frame.
+    void CastersLeftOut(uint64_t what);
+    void CastersDrawn(uint64_t what);
+    // For the VSM's setup: whether casters left out earlier are drawn now. True once.
+    bool TakeLeftOutCastersDrawn() noexcept { return m_leftOutDrawn.exchange(false, std::memory_order_acq_rel); }
+
 private:
     ResolutionSource m_resolution;
     FrameCounters m_counters;
     std::atomic<bool> m_feedbackRecoveryRequest{false};
+    std::mutex m_leftOutMutex;
+    std::set<uint64_t> m_leftOut;            // under m_leftOutMutex
+    std::atomic<size_t> m_leftOutCount{0};   // m_leftOut's size, so a frame with nothing left out takes no lock
+    std::atomic<bool> m_leftOutDrawn{false};
 };
 
 } // namespace org::vsm

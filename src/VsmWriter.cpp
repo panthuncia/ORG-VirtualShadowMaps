@@ -79,6 +79,22 @@ ResolutionConfig State::Resolution() const
     return m_resolution ? m_resolution() : ResolutionConfig{};
 }
 
+void State::CastersLeftOut(uint64_t what)
+{
+    std::scoped_lock lock(m_leftOutMutex);
+    m_leftOut.insert(what);
+    m_leftOutCount.store(m_leftOut.size(), std::memory_order_release);
+}
+
+void State::CastersDrawn(uint64_t what)
+{
+    if (m_leftOutCount.load(std::memory_order_acquire) == 0u) return;
+    std::scoped_lock lock(m_leftOutMutex);
+    if (m_leftOut.erase(what) == 0u) return;
+    m_leftOutCount.store(m_leftOut.size(), std::memory_order_release);
+    m_leftOutDrawn.store(true, std::memory_order_release);
+}
+
 FrameSnapshot State::Frame() const
 {
     return FrameSnapshot{

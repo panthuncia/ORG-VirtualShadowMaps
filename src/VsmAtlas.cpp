@@ -12,6 +12,7 @@
 
 #include "ORGVirtualShadowMaps/VsmLayout.h"
 #include "ORGVirtualShadowMaps/VsmServices.h"
+#include "PageManagement/VirtualShadowMapSetupHistory.h"
 
 namespace org::vsm {
 
@@ -94,6 +95,7 @@ void EnsureDirectionalAtlas(DirectionalAtlas& atlas, const Services& services, c
         org::memory::SetResourceUsageHint(*staticPhysicalPages, kUsageHint);
         atlas.physicalPages = std::move(physicalPages);
         atlas.staticPhysicalPages = std::move(staticPhysicalPages);
+        atlas.setupHistory = MakeSetupHistory();
         // The physical page info describes the physical pages: made again with them.
         atlas.pageMetadata = MakePersistentBuffer(physicalPageCount, sizeof(VsmPhysicalPageInfo), "Physical Page Info Buffer");
         atlas.backingResolution = backingResolution;

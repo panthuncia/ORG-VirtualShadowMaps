@@ -564,10 +564,8 @@ void VsmSetupCSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
     if (linearIndex == 0u)
     {
         allocationCount[0] = 0u;
-        if (VSM_SETUP_RESET_RESOURCES != 0u)
-        {
-            fallbackCandidateCount[0] = 0u;
-        }
+        // Every frame, not with a reset alone: a new graph has a new buffer, and it continues the cache without a reset.
+        fallbackCandidateCount[0] = 0u;
     }
 }
 

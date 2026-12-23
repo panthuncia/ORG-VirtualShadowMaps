@@ -23,6 +23,8 @@ namespace org { class PixelBuffer; }
 // working buffers, and what receivers read. The VSM extension runs page management over them; writers draw into them.
 namespace org::vsm {
 
+struct SetupHistory; // the page management's own
+
 struct FrameResources {
     std::shared_ptr<org::PixelBuffer> pageTable;
     std::shared_ptr<org::PixelBuffer> physicalPages;       // the dynamic layer
@@ -71,6 +73,9 @@ struct FrameResources {
     // The sizes, from the build's settings.
     uint32_t backingResolution = 0u;
     uint32_t maxPhysicalPageCount = 0u;
+
+    // What the setup remembers of the pages (DirectionalAtlas::setupHistory), or this graph's own without a matching atlas.
+    std::shared_ptr<SetupHistory> setupHistory;
 };
 
 // One frame build's virtual shadow map: its resources and its writers, shared by the VSM extension and the CLod shadow
@@ -91,8 +96,6 @@ public:
     static org::vsm::Anchors Anchors();
     // The writer contract's view of the resources, for the writers' passes.
     org::vsm::WriterContext MakeWriterContext();
-    // The first frame resets the atlas and its state: a new graph does not know what an older one left. True once.
-    bool TakeResetRequest() noexcept;
 
 private:
     void MakeResources();
@@ -102,7 +105,6 @@ private:
     std::shared_ptr<org::vsm::State> m_state;
     std::once_flag m_resourcesMade;
     FrameResources m_resources;
-    bool m_resetRequested = true;
 };
 
 // The virtual shadow map's page management as its own extension ("VirtualShadows", in the visibility epoch): setup,

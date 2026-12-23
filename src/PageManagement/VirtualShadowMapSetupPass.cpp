@@ -161,7 +161,9 @@ VirtualShadowMapSetupPass::VirtualShadowMapSetupPass(
     std::shared_ptr<org::Buffer> fallbackCandidateCountBuffer,
     std::shared_ptr<org::Buffer> writersIncompleteBuffer,
     std::shared_ptr<org::vsm::WriterRegistry> virtualShadowCasters,
-    bool forceResetResources)
+    std::shared_ptr<org::vsm::SetupHistory> history,
+    std::shared_ptr<org::PixelBuffer> physicalPagesTexture,
+    std::shared_ptr<org::PixelBuffer> staticPhysicalPagesTexture)
     : m_services(services)
     , m_state(std::move(state))
     , m_pageTableTexture(std::move(pageTableTexture))
@@ -176,7 +178,9 @@ VirtualShadowMapSetupPass::VirtualShadowMapSetupPass(
     , m_fallbackCandidateCountBuffer(std::move(fallbackCandidateCountBuffer))
     , m_writersIncompleteBuffer(std::move(writersIncompleteBuffer))
     , m_virtualShadowCasters(std::move(virtualShadowCasters))
-    , m_forceResetResources(forceResetResources)
+    , m_physicalPagesTexture(std::move(physicalPagesTexture))
+    , m_staticPhysicalPagesTexture(std::move(staticPhysicalPagesTexture))
+    , m_history(std::move(history))
 {
 }
 
@@ -204,26 +208,43 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
     const bool disableVirtualShadowPageCaching =
         m_services.GetBool(VsmDisableVirtualShadowPageCachingSettingName);
     const auto frame = org::vsm::ReadFrame(executionContext.hostData);
+    auto& history = *m_history;
+    std::scoped_lock historyLock(history.mutex);
+    const std::array<uint64_t, 4> backings{m_pageTableTexture->GetBackingGeneration(), m_physicalPagesTexture->GetBackingGeneration(),
+        m_staticPhysicalPagesTexture->GetBackingGeneration(), m_pageMetadataBuffer->GetBackingGeneration()};
+    const uint32_t frameIndex = frame ? frame->frameIndex : history.frameIndex + 1u;
+    const bool leftOutCastersDrawn = m_state->TakeLeftOutCastersDrawn();
+    const char* startsOver = !history.clipmapInfosValid ? "nothing cached"
+        : history.backings != backings ? "new memory"
+        : frameIndex != history.frameIndex + 1u ? "frames without shadow maps in between"
+        : leftOutCastersDrawn ? "casters whose pipelines were building can be drawn" : nullptr;
+    if (startsOver) history.Forget();
+    if (m_firstSetup || startsOver) {
+        spdlog::info("VSM: {} the shadow cache at frame {}{}{}", startsOver ? "starts" : "a new graph continues", frameIndex,
+            startsOver ? ": " : "", startsOver ? startsOver : "");
+    }
+    m_firstSetup = false;
+    history.backings = backings;
+    history.frameIndex = frameIndex;
     const bool renderResolutionChanged =
         frame != nullptr &&
-        m_previousRenderResolutionValid &&
-        (m_previousRenderResolution.x != frame->renderWidth ||
-            m_previousRenderResolution.y != frame->renderHeight);
+        history.renderResolutionValid &&
+        (history.renderResolution.x != frame->renderWidth ||
+            history.renderResolution.y != frame->renderHeight);
     if (renderResolutionChanged) {
         // Virtual shadow page marking samples the primary linear-depth texture
         // before the current frame repopulates it, so a resolution change needs
         // one reset for the resize frame and one more once the new-size depth is valid.
-        m_pendingRenderResolutionResetFrames = 2u;
+        history.pendingRenderResolutionResetFrames = 2u;
     }
-    const bool renderResolutionResetPending = m_pendingRenderResolutionResetFrames > 0u;
-    const bool forceResetResources = m_forceResetResources || disableVirtualShadowPageCaching || renderResolutionResetPending;
-    m_forceResetResources = false;
+    const bool renderResolutionResetPending = history.pendingRenderResolutionResetFrames > 0u;
+    const bool forceResetResources = disableVirtualShadowPageCaching || renderResolutionResetPending;
     m_feedbackRecoveryRefresh =
         m_state->FeedbackRecoveryRequest().exchange(
             false,
             std::memory_order_acq_rel);
     if (renderResolutionResetPending) {
-        --m_pendingRenderResolutionResetFrames;
+        --history.pendingRenderResolutionResetFrames;
     }
     const VsmResolutionConfig virtualShadowConfig = GetVirtualShadowResolutionConfig(m_services);
     const uint32_t virtualShadowResolution = virtualShadowConfig.virtualResolution;
@@ -233,7 +254,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
     const uint32_t virtualShadowPhysicalAtlasPagesHigh = virtualShadowConfig.physicalAtlasPagesHigh;
 
     m_resetReasonForced = forceResetResources;
-    m_resetReasonNoPreviousState = !m_previousClipmapInfosValid;
+    m_resetReasonNoPreviousState = !history.clipmapInfosValid;
     m_resetReasonStructureMismatch = false;
     m_resetReasonLightDirectionChanged = false;
     m_resetResources = m_resetReasonForced || m_resetReasonNoPreviousState;
@@ -350,14 +371,14 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
                 clipmapInfo.pageOffsetY = WrapPageOffset(pageOffsetY, virtualShadowPageTableResolution);
                 clipmapInfo.pageTableLayer = clipmapIndex;
                 clipmapInfo.clipLevel = clipmapIndex;
-				const uint32_t previousDynamicFlag = m_previousClipmapInfosValid
-					? m_previousClipmapInfos[clipmapIndex].flags & VsmClipmapDynamicSkinnedFlag
+				const uint32_t previousDynamicFlag = history.clipmapInfosValid
+					? history.clipmapInfos[clipmapIndex].flags & VsmClipmapDynamicSkinnedFlag
 					: 0u;
 				const uint32_t currentDynamicFlag = dynamicSkinnedClipmap
 					? VsmClipmapDynamicSkinnedFlag
 					: 0u;
 				clipmapInfo.flags = VsmClipmapValidFlag | currentDynamicFlag;
-				if (m_previousClipmapInfosValid && previousDynamicFlag != currentDynamicFlag) {
+				if (history.clipmapInfosValid && previousDynamicFlag != currentDynamicFlag) {
 					clipmapInfo.flags |= VsmClipmapInvalidateFlag;
 					++reclassifiedClipmapCount;
 				}
@@ -382,16 +403,16 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
                 sliceCameras[clipmapIndex].viewProjection = viewCamera.viewProjection;
                 sliceCameras[clipmapIndex].isOrtho = viewCamera.isOrtho;
                 setViewRow(view.cameraBufferIndex, clipmapIndex);
-                if (m_previousClipmapInfosValid && IsClipmapValid(m_previousClipmapInfos[clipmapIndex])) {
+                if (history.clipmapInfosValid && IsClipmapValid(history.clipmapInfos[clipmapIndex])) {
                     clipmapInfo.clearOffsetX = ClampClearOffset(
-                        pageOffsetX - m_previousClipmapPageOffsetX[clipmapIndex],
+                        pageOffsetX - history.clipmapPageOffsetX[clipmapIndex],
                         virtualShadowPageTableResolution);
                     clipmapInfo.clearOffsetY = ClampClearOffset(
-                        pageOffsetY - m_previousClipmapPageOffsetY[clipmapIndex],
+                        pageOffsetY - history.clipmapPageOffsetY[clipmapIndex],
                         virtualShadowPageTableResolution);
                 }
-                m_previousClipmapPageOffsetX[clipmapIndex] = pageOffsetX;
-                m_previousClipmapPageOffsetY[clipmapIndex] = pageOffsetY;
+                history.clipmapPageOffsetX[clipmapIndex] = pageOffsetX;
+                history.clipmapPageOffsetY[clipmapIndex] = pageOffsetY;
             }
 			m_state->Counters().effectiveDynamicClipmapCount.store(
 				effectiveDynamicClipmapCount, std::memory_order_relaxed);
@@ -410,7 +431,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
         }
     }
 
-    if (currentDirectionalLightDirectionValid && m_cachedPagesDirection.Changed(currentDirectionalLightDirection)) {
+    if (currentDirectionalLightDirectionValid && history.cachedPagesDirection.Changed(currentDirectionalLightDirection)) {
         m_resetReasonLightDirectionChanged = true;
         m_resetResources = true;
     }
@@ -418,11 +439,11 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
     // The rows no longer carry the atlas layout: a change to it starts over, as a change to a row does.
     const std::array<uint32_t, 4> atlasLayout{virtualShadowResolution, virtualShadowPageTableResolution,
         virtualShadowPhysicalAtlasPagesWide, virtualShadowPhysicalAtlasPagesHigh};
-    if (!m_resetResources && atlasLayout != m_previousAtlasLayout) {
+    if (!m_resetResources && atlasLayout != history.atlasLayout) {
         m_resetReasonStructureMismatch = true;
         m_resetResources = true;
     }
-    m_previousAtlasLayout = atlasLayout;
+    history.atlasLayout = atlasLayout;
 
     for (uint32_t clipmapIndex = 0; clipmapIndex < VsmMaxSupportedClipmapCount; ++clipmapIndex) {
         auto& info = clipmapInfos[clipmapIndex];
@@ -432,19 +453,19 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
             info.texelWorldSize = static_cast<float>(VsmPhysicalPageSize << clipmapIndex);
         }
 
-        if (!m_resetResources && !ClipmapStructureEquals(info, m_previousClipmapInfos[clipmapIndex])) {
+        if (!m_resetResources && !ClipmapStructureEquals(info, history.clipmapInfos[clipmapIndex])) {
             m_resetReasonStructureMismatch = true;
             m_resetResources = true;
         }
     }
 
-    std::copy_n(clipmapInfos.begin(), VsmMaxSupportedClipmapCount, m_previousClipmapInfos.begin());
-    m_previousClipmapInfosValid = true;
-    if (currentDirectionalLightDirectionValid) m_cachedPagesDirection.FrameSetUp(currentDirectionalLightDirection, m_resetResources);
+    std::copy_n(clipmapInfos.begin(), VsmMaxSupportedClipmapCount, history.clipmapInfos.begin());
+    history.clipmapInfosValid = true;
+    if (currentDirectionalLightDirectionValid) history.cachedPagesDirection.FrameSetUp(currentDirectionalLightDirection, m_resetResources);
     frameInfo.directionalLightDirection = currentDirectionalLightDirection;
     if (frame) {
-        m_previousRenderResolution = DirectX::XMUINT2(frame->renderWidth, frame->renderHeight);
-        m_previousRenderResolutionValid = true;
+        history.renderResolution = DirectX::XMUINT2(frame->renderWidth, frame->renderHeight);
+        history.renderResolutionValid = true;
     }
 
     // Local light faces. Each owns two slices: mip 0, then mips 1-7 packed. Their pages never scroll, so the clipmap
@@ -482,7 +503,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
                     lightDistance - viewCamera.zFar < localSkinnedShadowRadius;
                 DirectX::XMFLOAT4X4 viewProjection;
                 DirectX::XMStoreFloat4x4(&viewProjection, viewCamera.viewProjection);
-                auto& previous = m_previousLocalFaces[face];
+                auto& previous = history.localFaces[face];
                 const bool sameLight = previous.valid && previous.lightIndex == local.lightIndex;
                 const bool viewChanged = std::memcmp(&previous.viewProjection, &viewProjection, sizeof(viewProjection)) != 0;
                 const bool changed = forceLocalInvalidation || !sameLight || previous.dynamicSkinned != dynamicSkinned ||
@@ -527,7 +548,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
         }
     }
     for (uint32_t face = 0; face < VsmMaxLocalFaceCount; ++face) {
-        if (!localFaceSeen[face]) m_previousLocalFaces[face].valid = false;
+        if (!localFaceSeen[face]) history.localFaces[face].valid = false;
     }
     m_state->Counters().activeLocalFaceCount.store(activeLocalFaceCount, std::memory_order_relaxed);
 
