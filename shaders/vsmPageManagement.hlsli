@@ -26,8 +26,12 @@ struct VsmBoundsInvalidationInput
     float4 centerRadius;
     uint clipmapMask;
     uint providerLabel;
-    uint2 pad;
+    // CasterMobility in VsmTypes.h.
+    uint mobility;
+    uint pad;
 };
+
+static const uint kVsmBoundsMobilitySkinnedOrDeformable = 1u;
 
 // Writer keys: dependencyKey and casterKey are chosen by the writer; the VSM only hashes, compares and returns them.
 // dependencyKey names what a page's content depends on (a page is reported back per key when it may be upgraded);
@@ -758,10 +762,13 @@ bool VsmProjectSphereToLocalFaceUvBounds(
     return true;
 }
 
-// Invalidates the pages a sphere touches in every mip of every local light face within the light's range.
+// Invalidates the pages a sphere touches in every mip of every local light face within the light's range. A face with a
+// dynamic layer redraws its skinned and deforming casters there every frame, so their movement leaves its cached pages valid:
+// walking them would cost up to 21845 pages a face for every such caster.
 void VsmInvalidateLocalFacesSphere(
     float3 centerWS,
     float radiusWS,
+    uint mobility,
     uint localFaceCount,
     uint frameIndex,
     uint reasonFlags,
@@ -778,6 +785,10 @@ void VsmInvalidateLocalFacesSphere(
         const uint slice = kVsmFirstLocalSlice + face * kVsmLocalSlicesPerFace;
         const VsmClipmapInfo info = clipmapInfos[slice];
         if (!VsmClipmapIsValid(info) || !VsmClipmapIsLocal(info))
+        {
+            continue;
+        }
+        if (mobility == kVsmBoundsMobilitySkinnedOrDeformable && (info.flags & kVsmClipmapDynamicSkinnedFlag) != 0u)
         {
             continue;
         }
@@ -826,6 +837,7 @@ void VsmInvalidateLocalFacesSphere(
 void VsmInvalidateVirtualShadowSphere(
     float3 centerWS,
     float radiusWS,
+    uint mobility,
     uint clipmapCount,
     uint clipmapMask,
     uint frameIndex,
@@ -907,6 +919,7 @@ void VsmInvalidateVirtualShadowSphere(
     VsmInvalidateLocalFacesSphere(
         centerWS,
         radiusWS,
+        mobility,
         VSM_INVALIDATE_LOCAL_FACE_COUNT,
         frameIndex,
         reasonFlags,

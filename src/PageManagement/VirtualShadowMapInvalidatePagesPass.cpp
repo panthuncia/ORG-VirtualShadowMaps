@@ -63,7 +63,8 @@ void VirtualShadowMapInvalidatePagesPass::Update(const org::UpdateExecutionConte
         float centerRadius[4];
         uint32_t clipmapMask;
         uint32_t providerLabel;
-        uint32_t pad[2];
+        uint32_t mobility;
+        uint32_t pad;
     };
     std::vector<BoundsGpu> extensionBounds;
     m_invalidateAllActiveClipmaps = false;
@@ -77,7 +78,8 @@ void VirtualShadowMapInvalidatePagesPass::Update(const org::UpdateExecutionConte
                 { bounds.center[0], bounds.center[1], bounds.center[2], bounds.radius },
                 bounds.clipmapMask,
                 bounds.providerLabel,
-                { 0u, 0u } });
+                static_cast<uint32_t>(bounds.mobility),
+                0u });
         }
     }
     m_pendingBoundsCount = static_cast<uint32_t>(extensionBounds.size());

@@ -1483,6 +1483,7 @@ void VsmInvalidateBoundsCSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
     VsmInvalidateVirtualShadowSphere(
         input.centerRadius.xyz,
         input.centerRadius.w,
+        input.mobility,
         clipmapCount,
         input.clipmapMask,
         vsmFrame.frameIndex,
