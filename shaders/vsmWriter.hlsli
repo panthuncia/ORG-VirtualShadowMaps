@@ -1,10 +1,12 @@
 // The virtual shadow map library's shaders: vsm.writer: how a writer draws a caster's depth into the pages.
-// A writer includes this alone: it brings the page layout (vsmClipmap.hlsli) and the depth encoding (vsmDepth.hlsli).
+// A writer includes this alone: it brings the page layout (vsmClipmap.hlsli), the depth encoding (vsmDepth.hlsli) and the wave
+// helpers (vsmWave.hlsli).
 #ifndef VSM_WRITER_HLSLI
 #define VSM_WRITER_HLSLI
 
 #include "VsmShaders/vsmClipmap.hlsli"
 #include "VsmShaders/vsmDepth.hlsli"
+#include "VsmShaders/vsmWave.hlsli"
 
 // A writer pass declares Vsm::ClipmapInfo and Vsm::ViewSlices, and Vsm::SliceCameras when it reads a slice's camera.
 // These read them by name; slice must be below kVsmMaxSliceCount.
@@ -105,7 +107,7 @@ bool VsmWriterWriteDepthAtVirtualTexel(
     InterlockedMin(physicalPages[atlasPixel], VsmEncodeDepth(pageSpaceLinearDepth, clipmapInfo));
 
     // The bits are only ever set, so lanes whose entry already has them need neither the OR nor the
-    // WaveMatch that elects one lane per page for it. After a page's first texels, that is almost all.
+    // wave match that elects one lane per page for it. After a page's first texels, that is almost all.
     const uint contentMask = dynamicLayer
         ? kVsmDynamicContentMask
         : kVsmContentValidMask | kVsmRerenderedThisFrameMask;
@@ -115,7 +117,7 @@ bool VsmWriterWriteDepthAtVirtualTexel(
             (pageCoords.x & 0xFFFu) |
             ((pageCoords.y & 0xFFFu) << 12u) |
             ((pageCoords.z & 0xFFu) << 24u);
-        const uint4 pageMatchMask = WaveMatch(packedPageCoords);
+        const uint4 pageMatchMask = VsmLanesWithSameValue(packedPageCoords);
         uint pageLeaderLane = pageMatchMask.x != 0u ? firstbitlow(pageMatchMask.x) :
             pageMatchMask.y != 0u ? 32u + firstbitlow(pageMatchMask.y) :
             pageMatchMask.z != 0u ? 64u + firstbitlow(pageMatchMask.z) :

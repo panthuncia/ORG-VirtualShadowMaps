@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <memory>
 
-#include <DirectXMath.h>
+#include <ORGVirtualShadowMaps/VsmMath.h>
 
 #include <ORGVirtualShadowMaps/VsmLayout.h>
 #include <ORGModuleServices/Modules/ModulePipelineService.h>

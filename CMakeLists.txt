@@ -37,6 +37,7 @@ add_library(VsmCore STATIC
     include/ORGVirtualShadowMaps/VsmWriter.h
     include/ORGVirtualShadowMaps/VsmNames.h
     include/ORGVirtualShadowMaps/VsmLayout.h
+    include/ORGVirtualShadowMaps/VsmMath.h
     include/ORGVirtualShadowMaps/VsmLightDirection.h
     include/ORGVirtualShadowMaps/VsmSettingNames.h
     include/ORGVirtualShadowMaps/VsmRootConstants.h

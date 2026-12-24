@@ -2245,7 +2245,7 @@ void VsmBuildDispatchArgsCSMain()
     RWStructuredBuffer<VsmDispatchIndirectCommand> indirectArgsBuffer = ResourceDescriptorHeap[VSM_BUILD_DISPATCH_ARGS_OUTPUT_DESCRIPTOR_INDEX];
 
     const uint threadsPerGroup = max(VSM_BUILD_DISPATCH_ARGS_THREADS_PER_GROUP, 1u);
-    const uint workItemCount = min(sourceCounterBuffer.Load(0), VSM_BUILD_DISPATCH_ARGS_MAX_WORK_ITEM_COUNT);
+    const uint workItemCount = min(sourceCounterBuffer[0], VSM_BUILD_DISPATCH_ARGS_MAX_WORK_ITEM_COUNT);
     indirectArgsBuffer[0].dispatchX = (workItemCount + threadsPerGroup - 1u) / threadsPerGroup;
     indirectArgsBuffer[0].dispatchY = 1u;
     indirectArgsBuffer[0].dispatchZ = 1u;

@@ -8,7 +8,7 @@
 #include <cmath>
 #include <cstdint>
 
-#include <DirectXMath.h>
+#include "ORGVirtualShadowMaps/VsmMath.h"
 
 #include "ORGVirtualShadowMaps/VsmTypes.h"
 

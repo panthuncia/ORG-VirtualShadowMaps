@@ -5,7 +5,7 @@
 #include <memory>
 #include <mutex>
 
-#include <DirectXMath.h>
+#include <ORGVirtualShadowMaps/VsmMath.h>
 
 #include <ORGVirtualShadowMaps/VsmLayout.h>
 #include <ORGVirtualShadowMaps/VsmLightDirection.h>

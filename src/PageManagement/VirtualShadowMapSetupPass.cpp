@@ -10,7 +10,7 @@
 
 #include <spdlog/spdlog.h>
 
-#include <DirectXMath.h>
+#include <ORGVirtualShadowMaps/VsmMath.h>
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
 #include <ORGModuleServices/Modules/SceneContracts.h>

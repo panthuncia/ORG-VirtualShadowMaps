@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include <DirectXMath.h>
+#include "ORGVirtualShadowMaps/VsmMath.h"
 
 // The direction a directional light's virtual shadow map is rendered from. Pages are cached across frames, so pages rendered at
 // different times agree only if they were rendered from one direction: when it changes, every page is rendered again.
