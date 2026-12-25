@@ -1132,8 +1132,8 @@ float VsmRepresentativeDepthForClipmap(
 {
     const float pageCount = (float)kVsmFixedVirtualPageCountPerAxis;
     const float scaleRatio = pageCount > 0.0f ? max((pageCount - 2.0f) / pageCount, 0.0f) : 1.0f;
-    const float clip0FrustumScale = 0.5f * max(clip0TexelWorldSize, 1.0e-5f) * (float)kVsmFixedVirtualResolution;
-    const float baseScale = max(clip0FrustumScale * scaleRatio, 1.0e-5f);
+    const float clip0FrustumScale = 0.5f * max(clip0TexelWorldSize, kVsmMinTexelWorldSize) * (float)kVsmFixedVirtualResolution;
+    const float baseScale = max(clip0FrustumScale * scaleRatio, kVsmMinTexelWorldSize);
     const float clipLevelCenter = (float)clipmapIndex - directionalLodBias - 0.5f;
     const float representativeDistance = baseScale * exp2(clipLevelCenter);
     const float representativeDepth = representativeDistance / VsmViewRayLengthFromScreenUv(sampleUv, mainCamera);

@@ -959,7 +959,7 @@ VsmReceiverLookupResult VsmReceiverLookupDirectionalOcclusionProjected(
             max(visualFootprintWorld, 1.0e-6f) * 0.5f,
             depthDelta);
         debugInfo.depthDeltaTexels =
-            depthDelta / max(clipmapInfo.texelWorldSize, 1.0e-6f);
+            depthDelta / max(clipmapInfo.texelWorldSize, kVsmMinTexelWorldSize);
         debugInfo.flags |= result.occlusion > 0.01f
             ? kVsmReceiverDebugFlagFiniteDepthShadowed
             : kVsmReceiverDebugFlagFiniteDepthLit;
@@ -1176,7 +1176,7 @@ VsmReceiverLookupResult VsmReceiverLookupDirectionalOcclusion(
             visualFootprintWorld * 0.5f,
             depthDelta);
         debugInfo.depthDeltaTexels =
-            depthDelta / max(clipmapInfo.texelWorldSize, 1.0e-6f);
+            depthDelta / max(clipmapInfo.texelWorldSize, kVsmMinTexelWorldSize);
         debugInfo.flags |= result.occlusion > 0.01f
             ? kVsmReceiverDebugFlagFiniteDepthShadowed
             : kVsmReceiverDebugFlagFiniteDepthLit;
@@ -1884,7 +1884,7 @@ float VsmLocalOcclusion(
             {
                 debugInfo.depthDeltaTexels =
                     (offsetDepth - depthBias - VsmDecodeDepth(centerDepthBits, faceInfo)) /
-                    max(texelWorldSize, 1.0e-6f);
+                    max(texelWorldSize, kVsmMinTexelWorldSize);
             }
             if (!anyFiniteDepth)
             {

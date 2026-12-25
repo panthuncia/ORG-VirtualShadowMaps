@@ -890,6 +890,10 @@ uint2 VsmPhysicalAtlasPixel(uint physicalPageIndex, uint2 virtualTexelCoords, Te
     return VsmPhysicalAtlasPixel(physicalPageIndex, virtualTexelCoords, width / kVsmPhysicalPageSize);
 }
 
+// Only keeps a texel size out of a division or a logarithm. It must stay far below real ones: a ladder fitted to a scene of a few
+// units has clip 0 texels under 1e-6, and a larger size here picks clips that do not reach the receiver.
+static const float kVsmMinTexelWorldSize = 1.0e-12f;
+
 float VsmContinuousClipmapLevel(
     float3 positionWS,
     float3 cameraPositionWS,
@@ -904,8 +908,8 @@ float VsmContinuousClipmapLevel(
 
     const float pageCount = (float)kVsmFixedVirtualPageCountPerAxis;
     const float scaleRatio = pageCount > 0.0f ? max((pageCount - 2.0f) / pageCount, 0.0f) : 1.0f;
-    const float clip0FrustumScale = 0.5f * max(clip0TexelWorldSize, 1.0e-5f) * (float)kVsmFixedVirtualResolution;
-    const float baseScale = max(clip0FrustumScale * scaleRatio, 1.0e-5f);
+    const float clip0FrustumScale = 0.5f * max(clip0TexelWorldSize, kVsmMinTexelWorldSize) * (float)kVsmFixedVirtualResolution;
+    const float baseScale = max(clip0FrustumScale * scaleRatio, kVsmMinTexelWorldSize);
     const float distanceFromCamera = length(positionWS - cameraPositionWS);
     // The configured bias is baked into clip0TexelWorldSize. Keeping the same
     // full (fractional) term here cancels that physical scale for clip ownership
@@ -926,7 +930,7 @@ float VsmContinuousTexelWorldSize(
     float directionalLodBias,
     uint activeClipmapCount)
 {
-    return max(clip0TexelWorldSize, 1.0e-5f) * exp2(
+    return max(clip0TexelWorldSize, kVsmMinTexelWorldSize) * exp2(
         VsmContinuousClipmapLevel(
             positionWS,
             cameraPositionWS,

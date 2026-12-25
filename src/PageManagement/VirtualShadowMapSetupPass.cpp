@@ -105,6 +105,12 @@ bool NearlyEqualFloat(float lhs, float rhs, float epsilon = 1.0e-5f)
     return std::abs(lhs - rhs) <= epsilon * std::max(std::max(std::abs(lhs), std::abs(rhs)), 1.0f);
 }
 
+// For sizes, which can all be far below 1 in a small scene.
+bool NearlyEqualSize(float lhs, float rhs, float epsilon = 1.0e-5f)
+{
+    return std::abs(lhs - rhs) <= epsilon * std::max(std::abs(lhs), std::abs(rhs));
+}
+
 // The direction an orthographic view looks along (right-handed, row vectors): what the light's pages are rendered from.
 DirectX::XMFLOAT3 ViewDirection(const DirectX::XMMATRIX& view)
 {
@@ -113,7 +119,7 @@ DirectX::XMFLOAT3 ViewDirection(const DirectX::XMMATRIX& view)
 
 bool ClipmapStructureEquals(const VsmClipmapInfo& lhs, const VsmClipmapInfo& rhs)
 {
-    return NearlyEqualFloat(lhs.texelWorldSize, rhs.texelWorldSize) &&
+    return NearlyEqualSize(lhs.texelWorldSize, rhs.texelWorldSize) &&
         NearlyEqualFloat(lhs.directionalLodBias, rhs.directionalLodBias) &&
         NearlyEqualFloat(lhs.depthNear, rhs.depthNear) &&
         NearlyEqualFloat(lhs.depthRange, rhs.depthRange) &&
