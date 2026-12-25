@@ -745,15 +745,23 @@ void VsmStampRenderedPageGenerationsCSMain(uint3 dispatchThreadId : SV_DispatchT
     // otherwise be admitted and rasterized every frame. Completed here, before this pass's fallback-dependency capture,
     // so an empty page rendered while a coarser group stood in for a finer one is rerendered when the finer one
     // arrives, as a written page is.
-    if ((pageEntry & (kVsmAllocatedMask |
-            kVsmAdmittedThisFrameMask |
-            kVsmRerenderedThisFrameMask)) ==
+    // A page with depth from some casters is shown as it is, but in a frame that could not rasterize every caster it is
+    // rendered again: another caster may be missing from it (a floor's geometry loaded before that of the objects on it).
+    if ((pageEntry & (kVsmAllocatedMask | kVsmAdmittedThisFrameMask)) ==
             (kVsmAllocatedMask | kVsmAdmittedThisFrameMask) &&
         (pageEntry & kVsmPhysicalPageIndexMask) == physicalPageIndex)
     {
         RWStructuredBuffer<VsmStats> completionStats =
             ResourceDescriptorHeap[VSM_EXPAND_PREDICTED_PAGES_STATS_DESCRIPTOR_INDEX];
-        if (VsmFrameShadowWorkComplete(completionStats[0]))
+        const bool written = (pageEntry & kVsmRerenderedThisFrameMask) != 0u;
+        const bool complete = VsmFrameShadowWorkComplete(completionStats[0]);
+        if (written && !complete)
+        {
+            RWStructuredBuffer<uint> dirtyFlags =
+                ResourceDescriptorHeap[VSM_EXPAND_PREDICTED_PAGES_DIRTY_FLAGS_DESCRIPTOR_INDEX];
+            InterlockedOr(dirtyFlags[physicalPageIndex >> 5u], 1u << (physicalPageIndex & 31u));
+        }
+        if (!written && complete)
         {
             pageEntry |= kVsmContentValidMask | kVsmRerenderedThisFrameMask;
             pageTable[uint3(wrappedPageCoords, meta.w)] = pageEntry;

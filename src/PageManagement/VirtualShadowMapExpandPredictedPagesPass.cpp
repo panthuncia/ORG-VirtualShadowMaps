@@ -27,7 +27,8 @@ VirtualShadowMapExpandPredictedPagesPass::VirtualShadowMapExpandPredictedPagesPa
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
     std::shared_ptr<org::Buffer> pageMetadataBuffer,
     uint32_t physicalPageCount,
-    std::shared_ptr<org::Buffer> writersIncompleteBuffer)
+    std::shared_ptr<org::Buffer> writersIncompleteBuffer,
+    std::shared_ptr<org::Buffer> dirtyFlagsBuffer)
     : m_services(services)
     , m_predictiveCandidatesBuffer(std::move(predictiveCandidatesBuffer))
     , m_predictiveCandidateCountBuffer(std::move(predictiveCandidateCountBuffer))
@@ -40,6 +41,7 @@ VirtualShadowMapExpandPredictedPagesPass::VirtualShadowMapExpandPredictedPagesPa
     , m_pageMetadataBuffer(std::move(pageMetadataBuffer))
     , m_physicalPageCount(physicalPageCount)
     , m_writersIncompleteBuffer(std::move(writersIncompleteBuffer))
+    , m_dirtyFlagsBuffer(std::move(dirtyFlagsBuffer))
 {
 }
 
@@ -62,6 +64,7 @@ VirtualShadowMapExpandPredictedPagesBindings VirtualShadowMapExpandPredictedPage
         builder.UnorderedAccess(m_pageTableTexture, {static_cast<uint32_t>(org::UAVViewType::Texture2DArrayFull)}), builder.UnorderedAccess(m_pageMetadataBuffer)};
     bindings.physicalPageCount = m_physicalPageCount;
     bindings.writersIncomplete = builder.ShaderResource(m_writersIncompleteBuffer);
+    bindings.dirtyFlags = builder.UnorderedAccess(m_dirtyFlagsBuffer);
     return bindings;
 }
 
@@ -80,6 +83,7 @@ void VirtualShadowMapExpandPredictedPagesPass::Record(const VirtualShadowMapExpa
     constants[VSM_EXPAND_PREDICTED_PAGES_PHYSICAL_PAGE_COUNT] = bindings.physicalPageCount;
     constants[VSM_EXPAND_PREDICTED_PAGES_CLIPMAP_COUNT] = VsmMaxSliceCount;
     constants[VSM_EXPAND_PREDICTED_PAGES_WRITERS_INCOMPLETE_DESCRIPTOR_INDEX] = recording.Index(bindings.writersIncomplete);
+    constants[VSM_EXPAND_PREDICTED_PAGES_DIRTY_FLAGS_DESCRIPTOR_INDEX] = recording.Index(bindings.dirtyFlags);
     org::modules::record::DispatchCompute(recording, bindings.stampContentGenerationPipeline, constants, (bindings.physicalPageCount + 63u) / 64u);
     recording.UavBarrier();
     org::modules::record::DispatchCompute(recording, bindings.expandPipeline, constants, (VsmPredictiveCandidateCapacity + 63u) / 64u);

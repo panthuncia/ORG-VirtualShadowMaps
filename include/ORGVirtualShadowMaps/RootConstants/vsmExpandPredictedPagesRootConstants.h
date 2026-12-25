@@ -14,5 +14,7 @@
 #define VSM_EXPAND_PREDICTED_PAGES_CLIPMAP_COUNT UintRootConstant10
 // Whether every writer drew everything this frame: nonzero when one could not (set by the writers, cleared at setup).
 #define VSM_EXPAND_PREDICTED_PAGES_WRITERS_INCOMPLETE_DESCRIPTOR_INDEX UintRootConstant12
+// One bit per physical page: set for a page to render again next frame (VsmClearDirtyBitsCSMain keeps it dirty).
+#define VSM_EXPAND_PREDICTED_PAGES_DIRTY_FLAGS_DESCRIPTOR_INDEX UintRootConstant13
 
 #endif // VSM_EXPAND_PREDICTED_PAGES_ROOT_CONSTANTS_H

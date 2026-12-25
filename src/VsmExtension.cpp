@@ -709,7 +709,8 @@ void Extension::AppendTail(std::vector<org::ExternalPassDesc>& outPasses, const 
             r.pageTable,
             r.pageMetadata,
             r.maxPhysicalPageCount,
-            r.writersIncomplete));
+            r.writersIncomplete,
+            r.dirtyPageFlags));
     shadowExpandPredictedPagesPassDesc.At(org::ExternalInsertPoint::After(afterPassName));
     outPasses.push_back(std::move(shadowExpandPredictedPagesPassDesc));
 
