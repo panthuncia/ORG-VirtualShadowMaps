@@ -5,8 +5,12 @@
 // (Vsm::Frame, Vsm::ClipmapInfo, Vsm::SliceCameras, Vsm::PageTable, Vsm::PhysicalPages, Vsm::PhysicalPageInfo) by its logical
 // names, which the host binds to its own (org::ModuleBindings); vsm::DeclareReceiverReads declares them for a pass.
 //
+//   VsmDirectionalReceiver VsmDirectionalLookup(VsmReceiverInput, collectClipComparison, out VsmReceiverDebugInfo)
+//                                                                                the sun: the receiver's own lookup
+//   float VsmDirectionalSoftOcclusion(VsmReceiverInput, sourceHalfAngleDegrees, blueNoise, VsmDirectionalReceiver)
+//                                                                                then SMRT
 //   float VsmDirectionalOcclusion(VsmReceiverInput, sourceHalfAngleDegrees, blueNoise, collectClipComparison,
-//                                 out VsmReceiverDebugInfo)                      the sun: lookup plus SMRT
+//                                 out VsmReceiverDebugInfo)                      both
 //   float VsmLocalOcclusion(firstSlice, positionWS, normalWS, pixelWorldSize, collectDebug, inout VsmReceiverDebugInfo)
 //                                                                                a spot or point light's faces
 //   VsmReceiverRecordTelemetry(...)                                              with VSM_RECEIVER_TELEMETRY: the lookup's outcome
@@ -487,6 +491,29 @@ float2 VsmReceiverQuantizedTexelCenterLightBasis(
     return viewPosition - lightCamera.view[3].xy;
 }
 
+// Page selection is performed in the current toroidal clipmap, but a persistent page's texels were rasterized in its cached view
+// basis. The offset translates a current UV into that basis; page-local coordinates are taken there. Work in signed virtual texels
+// so an exact whole-page camera scroll (or a small correction across a page edge) wraps to the same physical-page texel.
+float2 VsmReceiverCachedPageUvOffset(VsmSliceCamera currentLightCamera, float4 cachedPageViewRow)
+{
+    const float2 viewTranslationDelta =
+        cachedPageViewRow.xy - currentLightCamera.view[3].xy;
+    const float4 projectedTranslationDelta =
+        mul(float4(viewTranslationDelta, 0.0f, 0.0f),
+            currentLightCamera.projection);
+    return float2(
+        projectedTranslationDelta.x * 0.5f,
+        -projectedTranslationDelta.y * 0.5f);
+}
+
+uint2 VsmReceiverPageLocalTexel(float2 cachedUv)
+{
+    const int2 cachedVirtualTexel =
+        (int2)floor(cachedUv * (float)kVsmFixedVirtualResolution);
+    const int pageSize = (int)kVsmPhysicalPageSize;
+    return (uint2)(((cachedVirtualTexel % pageSize) + pageSize) % pageSize);
+}
+
 uint2 VsmReceiverCachedPageAtlasPixel(
     float2 currentUv,
     uint physicalPageIndex,
@@ -496,30 +523,11 @@ uint2 VsmReceiverCachedPageAtlasPixel(
     out float2 basisCorrectionTexels,
     out uint2 pageLocalTexel)
 {
-    // Page selection is performed in the current toroidal clipmap, but a
-    // persistent page's texels were rasterized in its cached view basis.
-    // Translate the current UV into that cached basis before taking the
-    // page-local texel coordinate. Work in signed virtual texels so an exact
-    // whole-page camera scroll (or a small correction across a page edge)
-    // wraps to the same physical-page texel.
-    const float2 viewTranslationDelta =
-        cachedPageViewRow.xy - currentLightCamera.view[3].xy;
-    const float4 projectedTranslationDelta =
-        mul(float4(viewTranslationDelta, 0.0f, 0.0f),
-            currentLightCamera.projection);
     const float2 cachedUv = currentUv +
-        float2(
-            projectedTranslationDelta.x * 0.5f,
-            -projectedTranslationDelta.y * 0.5f);
+        VsmReceiverCachedPageUvOffset(currentLightCamera, cachedPageViewRow);
     basisCorrectionTexels =
         (cachedUv - currentUv) * (float)kVsmFixedVirtualResolution;
-
-    const int2 cachedVirtualTexel =
-        (int2)floor(cachedUv * (float)kVsmFixedVirtualResolution);
-    const int pageSize = (int)kVsmPhysicalPageSize;
-    const int2 localTexel =
-        ((cachedVirtualTexel % pageSize) + pageSize) % pageSize;
-    pageLocalTexel = (uint2)localTexel;
+    pageLocalTexel = VsmReceiverPageLocalTexel(cachedUv);
     return VsmPhysicalAtlasPixel(
         physicalPageIndex,
         pageLocalTexel,
@@ -753,220 +761,107 @@ VsmReceiverOffsetResult VsmReceiverAdaptiveReceiverOffset(
 }
 #endif
 
-struct VsmReceiverProjectedPageCache
+// The page the last sample of a ray read. Neighboring samples mostly share one, and the next then needs nothing but this and its own
+// position: no page table entry, page metadata, clipmap or camera.
+struct VsmReceiverRayPage
 {
-    uint2 virtualPageCoords;
-    uint candidateIndex;
-    uint pageEntry;
+    uint key; // clipmap | page y | page x (VsmReceiverRayPageKey)
     uint physicalPageIndex;
-    float4 cachedPageViewRow;
-    uint valid;
+    float2 cachedUvOffset; // from the clipmap's uv to the basis the page's texels were rasterized in
+    float depthNear;
+    float depthRange;
 };
 
-VsmReceiverLookupResult VsmReceiverLookupDirectionalOcclusionProjected(
-    float3 samplePosWorldSpace,
-    uint preferredClipmapIndex,
-    float2 preferredUv,
-    float preferredLinearLightDepth,
-    VsmClipmapInfo preferredClipmapInfo,
-    VsmSliceCamera preferredLightCamera,
-    float visualFootprintWorld,
-    float2 ditherWorld,
-    uint trustedClipmapIndex,
-    uint trustedPhysicalPageIndex,
-    uint activeClipmapCount,
-    StructuredBuffer<VsmClipmapInfo> clipmapInfos,
-    StructuredBuffer<VsmSliceCamera> sliceCameraBuffer,
-    StructuredBuffer<VsmPhysicalPageInfo> physicalPageInfo,
-    Texture2DArray<uint> pageTable,
-    Texture2D<uint> physicalPages,
-    inout VsmReceiverProjectedPageCache projectedPageCache,
-    out VsmReceiverDebugInfo debugInfo)
-{
-    VsmReceiverLookupResult result = VsmReceiverInitLookupResult();
-    debugInfo = VsmReceiverInitDebugInfo(preferredClipmapIndex);
-    (void)preferredLinearLightDepth;
-    result.visualFootprintWorld = visualFootprintWorld;
-    debugInfo.visualFootprintWorld = visualFootprintWorld;
+static const uint kVsmReceiverNoRayPage = 0xFFFFFFFFu;
 
+uint VsmReceiverRayPageKey(uint clipmapIndex, uint2 virtualPageCoords)
+{
+    return (clipmapIndex << 24u) | (virtualPageCoords.y << 12u) | virtualPageCoords.x;
+}
+
+VsmReceiverRayPage VsmReceiverInitRayPage()
+{
+    VsmReceiverRayPage page = (VsmReceiverRayPage)0;
+    page.key = kVsmReceiverNoRayPage;
+    return page;
+}
+
+static const uint kVsmReceiverRayUnknown = 0u; // no clipmap has the texel
+static const uint kVsmReceiverRayClear = 1u;   // the texel holds no surface
+static const uint kVsmReceiverRaySurface = 2u; // depthDelta is the sample's depth behind the texel's surface
+
+// One sample of a shadow ray in clipmapIndex or up to two coarser ones: clipUv and clipDepth are its position in clipmapIndex's
+// light view (linear along the ray, as the clipmap cameras are orthographic), samplePosWorldSpace the same point for the coarser
+// clipmaps. It runs in the innermost loop of a lit pixel, with the whole surface live around it, so it holds no clipmap or camera:
+// what a new page needs of them is read then.
+uint VsmReceiverSampleRay(
+    float3 samplePosWorldSpace,
+    uint clipmapIndex,
+    float2 clipUv,
+    float clipDepth,
+    uint activeClipmapCount,
+    inout VsmReceiverRayPage page,
+    out float linearDepth,
+    out float depthDelta)
+{
+    linearDepth = clipDepth;
+    depthDelta = 0.0f;
     [loop]
     for (uint attempt = 0u; attempt < 3u; ++attempt)
     {
-        const uint candidateIndex = preferredClipmapIndex + attempt;
+        const uint candidateIndex = clipmapIndex + attempt;
         if (candidateIndex >= activeClipmapCount)
             break;
 
-        VsmClipmapInfo clipmapInfo = preferredClipmapInfo;
-        if (attempt != 0u)
-            clipmapInfo = clipmapInfos[candidateIndex];
-        if (!VsmClipmapIsValid(clipmapInfo))
-            continue;
-
-        VsmSliceCamera lightCamera = preferredLightCamera;
-        if (attempt != 0u)
-            lightCamera = sliceCameraBuffer[candidateIndex];
-        float2 uv = preferredUv;
+        float2 uv = clipUv;
+        linearDepth = clipDepth;
+        [branch]
         if (attempt != 0u)
         {
-            float unusedLinearDepth;
-            VsmReceiverProjectWorldToUvDepth(samplePosWorldSpace, lightCamera, uv, unusedLinearDepth);
+            StructuredBuffer<VsmSliceCamera> sliceCameras = ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::SliceCameras)];
+            VsmReceiverProjectWorldToUvDepth(samplePosWorldSpace, sliceCameras[candidateIndex], uv, linearDepth);
         }
-
-        const float2 uvDitherFromWorld = ditherWorld / max(clipmapInfo.texelWorldSize * (float)kVsmFixedVirtualResolution, 1.0e-6f);
-        uv += uvDitherFromWorld;
-
-        if (uv.x < 0.0f || uv.x > 1.0f || uv.y < 0.0f || uv.y > 1.0f)
+        if (any(uv < 0.0f) || any(uv > 1.0f) || linearDepth <= 0.0f)
             continue;
 
-        const uint2 virtualPageCoords = VsmVirtualPageCoordsFromUv(uv.xy, clipmapInfo);
-        const bool reuseProjectedPage =
-            projectedPageCache.valid != 0u &&
-            projectedPageCache.candidateIndex == candidateIndex &&
-            all(projectedPageCache.virtualPageCoords == virtualPageCoords);
-        uint pageEntry;
-        if (reuseProjectedPage)
+        const uint2 virtualPageCoords = VsmVirtualPageCoordsFromUv(uv, kVsmMaxPageTableResolution);
+        const uint key = VsmReceiverRayPageKey(candidateIndex, virtualPageCoords);
+        [branch]
+        if (key != page.key)
         {
-            pageEntry = projectedPageCache.pageEntry;
-        }
-        else
-        {
-            const uint2 wrappedPageCoords =
-                VsmWrappedPageCoords(
-                    virtualPageCoords,
-                    clipmapInfo);
-            pageEntry = pageTable.Load(
-                int4(wrappedPageCoords, clipmapInfo.pageTableLayer, 0));
-        }
-
-        if (attempt == 0u)
-        {
-            debugInfo.preferredPageEntry = pageEntry;
-            if ((pageEntry & kVsmAllocatedMask) != 0u)
-                debugInfo.flags |= kVsmReceiverDebugFlagPreferredAllocated;
-            if ((pageEntry & kVsmDirtyMask) != 0u)
-                debugInfo.flags |= kVsmReceiverDebugFlagPreferredDirty;
-        }
-
-        if ((pageEntry & kVsmAllocatedMask) == 0u)
-            continue;
-        if (!VsmPageEntryHasSampleableContent(pageEntry))
-        {
-            if (attempt == 0u)
-                debugInfo.flags |= kVsmReceiverDebugFlagSampledPageUnwritten;
-            continue;
-        }
-        const uint physicalPageIndex = reuseProjectedPage
-            ? projectedPageCache.physicalPageIndex
-            : pageEntry & kVsmPhysicalPageIndexMask;
-        const bool receiverPageAlreadyValidated =
-            candidateIndex == trustedClipmapIndex &&
-            physicalPageIndex == trustedPhysicalPageIndex;
-        debugInfo.sampledClipmapIndex = candidateIndex;
-        debugInfo.sampledPageEntry = pageEntry;
-        debugInfo.sampledPhysicalPageIndex = physicalPageIndex;
-        debugInfo.actualTexelWorldSize = clipmapInfo.texelWorldSize;
-        if ((pageEntry & kVsmRerenderedThisFrameMask) != 0u)
-            debugInfo.flags |= kVsmReceiverDebugFlagSampledRerenderedThisFrame;
-
-        row_major matrix cachedPageView = lightCamera.view;
-        const float4 cachedPageViewRow = reuseProjectedPage
-            ? projectedPageCache.cachedPageViewRow
-            : physicalPageInfo[physicalPageIndex].view;
-        if (!reuseProjectedPage && !receiverPageAlreadyValidated)
-        {
-            const uint expectedPageTag = VsmPackAbsolutePageTag(
-                virtualPageCoords,
-                clipmapInfo.unwrappedPageOffsetX,
-                clipmapInfo.unwrappedPageOffsetY);
-            if (asuint(cachedPageViewRow.w) != expectedPageTag)
-            {
-                if (attempt == 0u)
-                    debugInfo.flags |=
-                        kVsmReceiverDebugFlagCachedPageTagMismatch;
+            StructuredBuffer<VsmClipmapInfo> clipmapInfos = ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::ClipmapInfo)];
+            Texture2DArray<uint> pageTable = ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::PageTable)];
+            const VsmClipmapInfo clipmapInfo = clipmapInfos[candidateIndex];
+            if (!VsmClipmapIsValid(clipmapInfo))
                 continue;
-            }
+            const uint pageEntry = pageTable.Load(int4(VsmWrappedPageCoords(virtualPageCoords, clipmapInfo), clipmapInfo.pageTableLayer, 0));
+            if ((pageEntry & kVsmAllocatedMask) == 0u || !VsmPageEntryHasSampleableContent(pageEntry))
+                continue;
+            StructuredBuffer<VsmPhysicalPageInfo> physicalPageInfo = ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::PhysicalPageInfo)];
+            const uint physicalPageIndex = pageEntry & kVsmPhysicalPageIndexMask;
+            const float4 cachedPageViewRow = physicalPageInfo[physicalPageIndex].view;
+            if (asuint(cachedPageViewRow.w) !=
+                VsmPackAbsolutePageTag(virtualPageCoords, clipmapInfo.unwrappedPageOffsetX, clipmapInfo.unwrappedPageOffsetY))
+                continue;
+            StructuredBuffer<VsmSliceCamera> sliceCameras = ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::SliceCameras)];
+            page.key = key;
+            page.physicalPageIndex = physicalPageIndex;
+            page.cachedUvOffset = VsmReceiverCachedPageUvOffset(sliceCameras[candidateIndex], cachedPageViewRow);
+            page.depthNear = clipmapInfo.depthNear;
+            page.depthRange = clipmapInfo.depthRange;
         }
-        if (!reuseProjectedPage)
-        {
-            projectedPageCache.virtualPageCoords = virtualPageCoords;
-            projectedPageCache.candidateIndex = candidateIndex;
-            projectedPageCache.pageEntry = pageEntry;
-            projectedPageCache.physicalPageIndex = physicalPageIndex;
-            projectedPageCache.cachedPageViewRow = cachedPageViewRow;
-            projectedPageCache.valid = 1u;
-        }
-        // Cached X/Y is consumed below to locate the persistent page, but the
-        // transient composite depth was rebased to the current view when this
-        // page was initialized.
-        cachedPageView[3][2] = cachedPageViewRow.z;
-        cachedPageView[3][3] = 1.0f;
-        const float4 samplePosCurrentLightView =
-            mul(float4(samplePosWorldSpace, 1.0f), lightCamera.view);
-        const float linearLightDepth =
-            -samplePosCurrentLightView.z;
-        if (linearLightDepth <= 0.0f)
-            continue;
 
-        float2 basisCorrectionTexels;
-        uint2 pageLocalTexel;
-        const uint2 atlasPixel = VsmReceiverCachedPageAtlasPixel(
-            uv.xy,
-            physicalPageIndex,
-            physicalPages,
-            lightCamera,
-            cachedPageViewRow,
-            basisCorrectionTexels,
-            pageLocalTexel);
-        debugInfo.cachedBasisCorrectionTexels = basisCorrectionTexels;
-        debugInfo.sampledPageLocalTexel = pageLocalTexel;
-        const uint storedDepthBits = physicalPages.Load(int3(atlasPixel, 0));
-
-        result.clipmapInfo = clipmapInfo;
-        debugInfo.actualTexelWorldSize = clipmapInfo.texelWorldSize;
-        result.valid = 1u;
-        result.sampledLinearDepth = linearLightDepth;
-        result.sampledClipmapIndex = candidateIndex;
-        result.sampledPhysicalPageIndex = physicalPageIndex;
+        Texture2D<uint> physicalPages = ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::PhysicalPages)];
+        const uint storedDepthBits = physicalPages.Load(int3(VsmPhysicalAtlasPixel(
+            page.physicalPageIndex, VsmReceiverPageLocalTexel(uv + page.cachedUvOffset), physicalPages), 0));
         if (storedDepthBits == kVsmClearedDepth)
-        {
-            // This is the texel actually selected by lookup, even when the
-            // preferred clipmap fell back to a coarser one. Restricting this
-            // diagnostic to attempt zero made clear coarse-page texels appear
-            // healthy green.
-            debugInfo.flags |=
-                kVsmReceiverDebugFlagSampledTexelCleared;
-            result.depthAvailable = 0u;
-            result.occlusion = 0.0f;
-            result.closestDepth = clipmapInfo.depthNear + clipmapInfo.depthRange;
-            return result;
-        }
+            return kVsmReceiverRayClear;
         if (storedDepthBits == kVsmMissingDepth)
-        {
-            if (attempt == 0u)
-                debugInfo.flags |= kVsmReceiverDebugFlagSampledDepthMissing;
-            result.valid = 0u;
             continue;
-        }
-
-        const float closestDepth = VsmDecodeDepth(
-            storedDepthBits,
-            clipmapInfo);
-        const float depthDelta = linearLightDepth - closestDepth;
-        result.depthAvailable = 1u;
-        result.closestDepth = closestDepth;
-        result.occlusion = smoothstep(
-            0.0f,
-            max(visualFootprintWorld, 1.0e-6f) * 0.5f,
-            depthDelta);
-        debugInfo.depthDeltaTexels =
-            depthDelta / max(clipmapInfo.texelWorldSize, kVsmMinTexelWorldSize);
-        debugInfo.flags |= result.occlusion > 0.01f
-            ? kVsmReceiverDebugFlagFiniteDepthShadowed
-            : kVsmReceiverDebugFlagFiniteDepthLit;
-        return result;
+        depthDelta = linearDepth - (page.depthNear + ((float)storedDepthBits * kVsmFixedDepthInvScale) * page.depthRange);
+        return kVsmReceiverRaySurface;
     }
-
-    return result;
+    return kVsmReceiverRayUnknown;
 }
 
 VsmReceiverLookupResult VsmReceiverLookupDirectionalOcclusion(
@@ -1186,19 +1081,22 @@ VsmReceiverLookupResult VsmReceiverLookupDirectionalOcclusion(
     return result;
 }
 
-// A directional light's occlusion at a receiver (0 lit, 1 shadowed): the receiver's lookup, softened by SMRT when it is on and
-// the light has a source angle. The rays follow the direction the pages were rendered from (VsmFrameInfo), which a host may hold
-// behind the light's true one (ORGVirtualShadowMaps/VsmLightDirection.h). blueNoise is the host's 2D blue noise
-// (its xy decorrelate the rays). With collectClipComparison (VsmDebugViewNeedsClipComparison) debugInfo also compares the
-// sampled clip with the next coarser one.
-float VsmDirectionalOcclusion(
-    VsmReceiverInput input,
-    float sourceHalfAngleDegrees,
-    Texture2D<float4> blueNoiseTex,
-    bool collectClipComparison,
-    out VsmReceiverDebugInfo debugInfo)
+// What the rays of a directional light's soft shadow need of the receiver's own lookup.
+struct VsmDirectionalReceiver
 {
-    const float2 pixelCoords = input.pixel;
+    float hardShadow; // the lookup's occlusion: the shadow where no ray is valid
+    float cameraFootprintWorld;
+    float visualFootprintWorld;
+    float texelWorldSize; // of clipmapIndex, the clipmap the lookup read, which the rays read too
+    uint clipmapIndex;
+    bool traceable;
+};
+
+// A directional light's lookup at a receiver. With collectClipComparison (VsmDebugViewNeedsClipComparison) debugInfo also compares
+// the sampled clip with the next coarser one. A host that keeps something of debugInfo reduces it before VsmDirectionalSoftOcclusion:
+// its 20 values would stay in registers through the rays.
+VsmDirectionalReceiver VsmDirectionalLookup(VsmReceiverInput input, bool collectClipComparison, out VsmReceiverDebugInfo debugInfo)
+{
     const float3 fragPosWorldSpace = input.positionWS;
     const float3 normal = input.normalWS;
     StructuredBuffer<VsmClipmapInfo> clipmapInfos = ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::ClipmapInfo)];
@@ -1297,53 +1195,62 @@ float VsmDirectionalOcclusion(
                     clipmapInfos[baseClipmapIndex].texelWorldSize,
                     1.0e-6f);
 
-            VsmReceiverProjectedPageCache comparisonPageCache =
-                (VsmReceiverProjectedPageCache)0;
-            VsmReceiverDebugInfo comparisonDebugInfo;
-            const VsmReceiverLookupResult comparisonLookup =
-                VsmReceiverLookupDirectionalOcclusionProjected(
-                    fragPosWorldSpace,
-                    comparisonClipmapIndex,
-                    comparisonUv,
-                    comparisonLinearDepth,
-                    clipmapInfos[comparisonClipmapIndex],
-                    comparisonLightCamera,
-                    receiverLookup.visualFootprintWorld,
-                    float2(0.0f, 0.0f),
-                    0xFFFFFFFFu,
-                    0xFFFFFFFFu,
-                    comparisonClipmapIndex + 1u,
-                    clipmapInfos,
-                    sliceCameraBuffer,
-                    physicalPageInfo,
-                    pageTable,
-                    physicalPages,
-                    comparisonPageCache,
-                    comparisonDebugInfo);
-            if (comparisonLookup.valid != 0u &&
-                comparisonLookup.depthAvailable != 0u)
+            // The coarser clipmap alone: the count ends the search there.
+            VsmReceiverRayPage comparisonPage = VsmReceiverInitRayPage();
+            float comparisonDepth;
+            float comparisonDepthDelta;
+            const uint comparison = VsmReceiverSampleRay(fragPosWorldSpace, comparisonClipmapIndex, comparisonUv, comparisonLinearDepth,
+                comparisonClipmapIndex + 1u, comparisonPage, comparisonDepth, comparisonDepthDelta);
+            if (comparison == kVsmReceiverRaySurface)
             {
                 const bool baseShadowed =
                     receiverLookup.occlusion > 0.01f;
                 const bool comparisonShadowed =
-                    comparisonLookup.occlusion > 0.01f;
+                    smoothstep(0.0f, max(receiverLookup.visualFootprintWorld, 1.0e-6f) * 0.5f, comparisonDepthDelta) > 0.01f;
                 debugInfo.comparisonFlags =
                     0x1u |
                     (baseShadowed != comparisonShadowed ? 0x2u : 0u) |
                     (baseShadowed ? 0x4u : 0u) |
                     (comparisonShadowed ? 0x8u : 0u);
                 debugInfo.comparisonDepthDeltaTexels =
-                    comparisonDebugInfo.depthDeltaTexels;
+                    comparisonDepthDelta / max(clipmapInfos[comparisonClipmapIndex].texelWorldSize, kVsmMinTexelWorldSize);
             }
         }
     }
 
+    VsmDirectionalReceiver receiver;
+    receiver.hardShadow = hardShadow;
+    receiver.cameraFootprintWorld = cameraFootprintWorld;
+    receiver.visualFootprintWorld = visualFootprintWorld;
+    receiver.texelWorldSize = receiverLookup.clipmapInfo.texelWorldSize;
+    receiver.clipmapIndex = debugInfo.sampledClipmapIndex != 0xFFFFFFFFu ? debugInfo.sampledClipmapIndex : debugInfo.preferredClipmapIndex;
+    receiver.traceable = receiverLookup.valid != 0u;
+    return receiver;
+}
+
+// The light's occlusion at the receiver (0 lit, 1 shadowed): its lookup, softened by SMRT when it is on and the light has a source
+// angle. The rays follow the direction the pages were rendered from (VsmFrameInfo), which a host may hold behind the light's true one
+// (ORGVirtualShadowMaps/VsmLightDirection.h). blueNoise is the host's 2D blue noise (its xy decorrelate the rays).
+float VsmDirectionalSoftOcclusion(VsmReceiverInput input, float sourceHalfAngleDegrees, Texture2D<float4> blueNoiseTex, VsmDirectionalReceiver receiver)
+{
+    ConstantBuffer<VsmFrameInfo> vsmFrame = VsmFrameBuffer();
     const uint rayCount = vsmFrame.smrtRayCount;
     const uint samplesPerRay = vsmFrame.smrtSamplesPerRay;
-    if (rayCount == 0u || samplesPerRay == 0u || sourceHalfAngleDegrees <= 0.0f || receiverLookup.valid == 0u)
+    if (rayCount == 0u || samplesPerRay == 0u || sourceHalfAngleDegrees <= 0.0f || !receiver.traceable)
     {
-        return hardShadow;
+        return receiver.hardShadow;
     }
+
+    StructuredBuffer<VsmSliceCamera> sliceCameraBuffer = ResourceDescriptorHeap[ResourceDescriptorIndex(Vsm::SliceCameras)];
+    const float2 pixelCoords = input.pixel;
+    const float3 fragPosWorldSpace = input.positionWS;
+    const float3 normal = input.normalWS;
+    const uint activeClipmapCount = min(vsmFrame.directionalClipmapCount, kVsmClipmapCount);
+    const float3 lightToFrag = -vsmFrame.directionalLightDirection;
+    const VsmMainCameraInfo mainCamera = vsmFrame.primary;
+    const float cameraFootprintWorld = receiver.cameraFootprintWorld;
+    const float visualFootprintWorld = receiver.visualFootprintWorld;
+    const uint receiverClipmapIndex = receiver.clipmapIndex;
 
     uint2 blueNoiseSize;
     blueNoiseTex.GetDimensions(blueNoiseSize.x, blueNoiseSize.y);
@@ -1355,7 +1262,7 @@ float VsmDirectionalOcclusion(
     const float coneAngleRadians = VsmReceiverRadiansFromDegrees(clampedRayAngleDegrees);
     if (coneAngleRadians <= 0.0f)
     {
-        return hardShadow;
+        return receiver.hardShadow;
     }
 
     // The world-unit length is only a cap. A ray tilted off the light drifts sideways in the shadow map as it goes, and
@@ -1363,7 +1270,7 @@ float VsmDirectionalOcclusion(
     // texels of the clipmap the rays read makes the trace length follow the shadow map's resolution, not the world's units.
     const float lateralDriftLimitWorld =
         max(vsmFrame.smrtMaxLateralTexels, 1.0f) *
-        receiverLookup.clipmapInfo.texelWorldSize /
+        receiver.texelWorldSize /
         max(tan(coneAngleRadians), 1.0e-4f);
     const float maxTraceDistance = min(
         vsmFrame.smrtMaxTraceDistanceWorld *
@@ -1371,15 +1278,9 @@ float VsmDirectionalOcclusion(
         lateralDriftLimitWorld);
     if (maxTraceDistance <= 1.0e-5f)
     {
-        return hardShadow;
+        return receiver.hardShadow;
     }
 
-    const uint receiverClipmapIndex =
-        debugInfo.sampledClipmapIndex != 0xFFFFFFFFu ?
-        debugInfo.sampledClipmapIndex :
-        debugInfo.preferredClipmapIndex;
-    const VsmSliceCamera receiverLightCamera =
-        sliceCameraBuffer[receiverClipmapIndex];
 #if defined(VSM_RECEIVER_SCREEN_TRACE)
     Texture2D<float> cameraLinearDepth =
         VsmHostPrimaryLinearDepth();
@@ -1407,7 +1308,7 @@ float VsmDirectionalOcclusion(
 
     float2 rayStartUv;
     float rayStartLinearDepth;
-    VsmReceiverProjectWorldToUvDepth(fragPosWorldSpace, receiverLightCamera, rayStartUv, rayStartLinearDepth);
+    VsmReceiverProjectWorldToUvDepth(fragPosWorldSpace, sliceCameraBuffer[receiverClipmapIndex], rayStartUv, rayStartLinearDepth);
 
     const float2 blueNoiseBase = blueNoiseTex.Load(int3(pixelCoordsInt % blueNoiseSize, 0)).xy;
     const float2 rotation = frac(blueNoiseBase + VsmReceiverSmrtRotation(pixelCoordsInt, vsmFrame.frameIndex));
@@ -1493,19 +1394,17 @@ float VsmDirectionalOcclusion(
             fragPosWorldSpace + rayDirection * rayFar;
         float2 rayEndUv;
         float rayEndLinearDepth;
-        VsmReceiverProjectWorldToUvDepth(rayEndWorldSpace, receiverLightCamera, rayEndUv, rayEndLinearDepth);
+        VsmReceiverProjectWorldToUvDepth(rayEndWorldSpace, sliceCameraBuffer[receiverClipmapIndex], rayEndUv, rayEndLinearDepth);
 
         bool rayHit = false;
         bool rayHadValidSample = false;
         bool rayHadUnknownSample = false;
         bool rayObservedFreeSpace = false;
         bool rayEndpointBehindSurface = false;
-        bool previousFiniteDepthValid = false;
+        bool previousInFront = false; // the previous sample was in front of a surface, by more than the tolerance
         float previousDepthDelta = 0.0f;
-        float previousDepthTolerance = 0.0f;
         float previousSampleDistance = 0.0f;
-        VsmReceiverProjectedPageCache projectedPageCache =
-            (VsmReceiverProjectedPageCache)0;
+        VsmReceiverRayPage rayPage = VsmReceiverInitRayPage();
         [loop]
         for (uint sampleIndex = 0u; sampleIndex < samplesPerRay; ++sampleIndex)
         {
@@ -1527,36 +1426,24 @@ float VsmDirectionalOcclusion(
             const float sampleDistance =
                 rayNear * exp(sampleLogAlpha * rayLogRatio);
             const float rayAlpha = saturate(sampleDistance / rayFar);
-            const float3 samplePosWorldSpace = lerp(fragPosWorldSpace, rayEndWorldSpace, rayAlpha);
-            const float2 sampleUv = lerp(rayStartUv, rayEndUv, rayAlpha);
-            const float sampleLinearDepth = lerp(rayStartLinearDepth, rayEndLinearDepth, rayAlpha);
-            VsmReceiverDebugInfo unusedDebugInfo;
-            const VsmReceiverLookupResult raySample = VsmReceiverLookupDirectionalOcclusionProjected(
-                samplePosWorldSpace,
+            float refDepth;
+            float depthDelta;
+            const uint raySample = VsmReceiverSampleRay(
+                lerp(fragPosWorldSpace, rayEndWorldSpace, rayAlpha),
                 receiverClipmapIndex,
-                sampleUv,
-                sampleLinearDepth,
-                receiverLookup.clipmapInfo,
-                receiverLightCamera,
-                visualFootprintWorld,
-                float2(0.0f, 0.0f),
-                receiverLookup.sampledClipmapIndex,
-                receiverLookup.sampledPhysicalPageIndex,
+                lerp(rayStartUv, rayEndUv, rayAlpha),
+                lerp(rayStartLinearDepth, rayEndLinearDepth, rayAlpha),
                 activeClipmapCount,
-                clipmapInfos,
-                sliceCameraBuffer,
-                physicalPageInfo,
-                pageTable,
-                physicalPages,
-                projectedPageCache,
-                unusedDebugInfo);
+                rayPage,
+                refDepth,
+                depthDelta);
 
-            if (raySample.valid == 0u)
+            if (raySample == kVsmReceiverRayUnknown)
             {
                 // An unallocated or otherwise invalid page is unknown, so it
                 // cannot bridge a depth crossing between two known regions.
                 rayHadUnknownSample = true;
-                previousFiniteDepthValid = false;
+                previousInFront = false;
                 continue;
             }
 
@@ -1564,16 +1451,13 @@ float VsmDirectionalOcclusion(
             // the ray is free. It makes the ray eligible for the visibility
             // estimator even though there is no finite surface to compare.
             rayHadValidSample = true;
-            if (raySample.depthAvailable == 0u)
+            if (raySample == kVsmReceiverRayClear)
             {
                 rayObservedFreeSpace = true;
-                previousFiniteDepthValid = false;
+                previousInFront = false;
                 continue;
             }
 
-            const float closestDepth = raySample.closestDepth;
-            const float refDepth = raySample.sampledLinearDepth;
-            const float depthDelta = refDepth - closestDepth;
             // Use the continuous receiver footprint rather than the actual
             // fallback clip texel. The latter doubles at clip boundaries and
             // may jump several levels on fallback. Depth tolerance must also
@@ -1593,9 +1477,7 @@ float VsmDirectionalOcclusion(
                 rayObservedFreeSpace = true;
             }
 
-            if (previousFiniteDepthValid &&
-                previousDepthDelta < -previousDepthTolerance &&
-                depthDelta > depthTolerance)
+            if (previousInFront && depthDelta > depthTolerance)
             {
                 // Moving light-to-receiver, a real intersection changes the
                 // signed separation from in front of a surface to behind it.
@@ -1616,9 +1498,8 @@ float VsmDirectionalOcclusion(
                 }
             }
 
-            previousFiniteDepthValid = true;
+            previousInFront = depthDelta < -depthTolerance;
             previousDepthDelta = depthDelta;
-            previousDepthTolerance = depthTolerance;
             previousSampleDistance = sampleDistance;
         }
 
@@ -1639,7 +1520,7 @@ float VsmDirectionalOcclusion(
 
     if (validRayCount <= 0.0f)
     {
-        return hardShadow;
+        return receiver.hardShadow;
     }
 
     float shadow = 1.0f - (visibleRayCount / validRayCount);
@@ -1652,6 +1533,17 @@ float VsmDirectionalOcclusion(
     }
 
     return shadow;
+}
+
+// Both in one, for a host that keeps nothing of the lookup's debugInfo or does not mind its registers.
+float VsmDirectionalOcclusion(
+    VsmReceiverInput input,
+    float sourceHalfAngleDegrees,
+    Texture2D<float4> blueNoiseTex,
+    bool collectClipComparison,
+    out VsmReceiverDebugInfo debugInfo)
+{
+    return VsmDirectionalSoftOcclusion(input, sourceHalfAngleDegrees, blueNoiseTex, VsmDirectionalLookup(input, collectClipComparison, debugInfo));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
