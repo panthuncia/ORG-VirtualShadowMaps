@@ -932,6 +932,8 @@ void VsmInvalidateVirtualShadowSphere(
         const uint2 pageMax = VsmWrappedPageCoords(logicalPageMax, clipmapInfo);
         const float4 directionalPageViewRow = VsmDirectionalShadowPageViewRow(shadowCamera);
 
+        // A rectangle over the table's seam is two segments per axis: from its first page to the table's end, and from the
+        // table's start to its last page.
         const bool wrapsX = pageMin.x > pageMax.x;
         const bool wrapsY = pageMin.y > pageMax.y;
         const uint segmentCountX = wrapsX ? 2u : 1u;
@@ -941,13 +943,13 @@ void VsmInvalidateVirtualShadowSphere(
         for (uint segmentY = 0u; segmentY < segmentCountY; ++segmentY)
         {
             const uint yStart = (segmentY == 0u) ? pageMin.y : 0u;
-            const uint yEnd = (!wrapsY || segmentY == 0u) ? pageMax.y : (VSM_INVALIDATE_PAGE_TABLE_RESOLUTION - 1u);
+            const uint yEnd = (!wrapsY || segmentY == 1u) ? pageMax.y : (VSM_INVALIDATE_PAGE_TABLE_RESOLUTION - 1u);
 
             [loop]
             for (uint segmentX = 0u; segmentX < segmentCountX; ++segmentX)
             {
                 const uint xStart = (segmentX == 0u) ? pageMin.x : 0u;
-                const uint xEnd = (!wrapsX || segmentX == 0u) ? pageMax.x : (VSM_INVALIDATE_PAGE_TABLE_RESOLUTION - 1u);
+                const uint xEnd = (!wrapsX || segmentX == 1u) ? pageMax.x : (VSM_INVALIDATE_PAGE_TABLE_RESOLUTION - 1u);
 
                 [loop]
                 for (uint pageY = yStart; pageY <= yEnd; ++pageY)
