@@ -75,10 +75,12 @@ static const uint kVsmDefaultPhysicalPageCount =
 static const uint kVsmMaxPhysicalPageCount =
     kVsmMaxPhysicalAtlasPagesWide * kVsmMaxPhysicalAtlasPagesHigh;
 static const float kVsmDefaultDirectionalLodBias = 0.0f;
-static const uint kVsmMovedInstanceBitCapacity = 1u << 20;
+static const uint kVsmMovedInstanceBitCapacity = 1u << 22;
 static const uint kVsmMovedInstanceBitWordCount =
     (kVsmMovedInstanceBitCapacity + 31u) / 32u;
 static const uint kVsmMarkTileSize = 16u;
+// A mark tile's depth range is divided into this many bins, evenly in log2(depth).
+static const uint kVsmMarkDepthBinCount = 32u;
 static const uint kVsmBlockPagesPerAxis = 4u;
 static const uint kVsmReceiverSubpagesPerAxis = 4u;
 static const uint kVsmMaxReceiverPageCount =
@@ -198,6 +200,7 @@ struct VsmMarkTileWorkItem
     uint tileCoordY;
     uint minDepthBits;
     uint maxDepthBits;
+    uint depthBins; // the bins of [min, max] that hold a pixel (VsmMarkDepthBin)
 };
 
 bool VsmSliceCameraIsOrtho(VsmSliceCamera cameraInfo)
@@ -213,6 +216,10 @@ struct VsmStats
     uint allocationDispatchGroupCount;
     uint freePhysicalPageCount;
     uint reusablePhysicalPageCount;
+    // Of the pages the frame's receivers need, resident or requested, those the automatic LOD bias cannot reduce: the local
+    // faces', which it does not apply to, and those of the sun's coarsest active clip.
+    uint localPageCount;
+    uint coarsestClipPageCount;
     uint setupResetApplied;
     uint markRequestOverflowCount;
     uint setupResetForced;

@@ -40,7 +40,7 @@ VirtualShadowMapComposePagesBindings VirtualShadowMapComposePagesPass::Declare(o
 
 VirtualShadowMapComposePagesFrame VirtualShadowMapComposePagesPass::Prepare(
     const VirtualShadowMapComposePagesBindings&, const org::PassPrepareContext&) const {
-    const auto config = org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services));
+    const auto config = org::vsm::ReadResolutionConfig(m_services);
     return {config.pageTableResolution, config.maxPhysicalPages, config.physicalAtlasPagesWide};
 }
 

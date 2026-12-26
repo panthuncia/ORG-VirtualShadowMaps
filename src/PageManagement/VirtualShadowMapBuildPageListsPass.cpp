@@ -17,14 +17,12 @@ VirtualShadowMapBuildPageListsPass::VirtualShadowMapBuildPageListsPass(
     org::vsm::Services services,
     std::shared_ptr<org::PixelBuffer> pageTableTexture,
     std::shared_ptr<org::Buffer> pageMetadataBuffer,
-    std::shared_ptr<org::Buffer> allocationCountBuffer,
     std::shared_ptr<org::Buffer> freePhysicalPagesBuffer,
     std::shared_ptr<org::Buffer> reusablePhysicalPagesBuffer,
     std::shared_ptr<org::Buffer> pageListHeaderBuffer)
     : m_services(services)
     , m_pageTableTexture(std::move(pageTableTexture))
     , m_pageMetadataBuffer(std::move(pageMetadataBuffer))
-    , m_allocationCountBuffer(std::move(allocationCountBuffer))
     , m_freePhysicalPagesBuffer(std::move(freePhysicalPagesBuffer))
     , m_reusablePhysicalPagesBuffer(std::move(reusablePhysicalPagesBuffer))
     , m_pageListHeaderBuffer(std::move(pageListHeaderBuffer))
@@ -38,7 +36,7 @@ VirtualShadowMapBuildPageListsBindings VirtualShadowMapBuildPageListsPass::Decla
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
                 L"VsmBuildPageListsCSMain", "CLod.VirtualShadow.BuildPageLists.PSO")),
         builder.ShaderResource(m_pageTableTexture, {static_cast<uint32_t>(org::SRVViewType::Texture2DArrayFull)}), builder.ShaderResource(m_pageMetadataBuffer),
-        builder.ShaderResource(m_allocationCountBuffer), builder.UnorderedAccess(m_freePhysicalPagesBuffer),
+        builder.UnorderedAccess(m_freePhysicalPagesBuffer),
         builder.UnorderedAccess(m_reusablePhysicalPagesBuffer), builder.UnorderedAccess(m_pageListHeaderBuffer)};
 }
 
@@ -46,7 +44,7 @@ void VirtualShadowMapBuildPageListsPass::Initialize() {}
 
 VirtualShadowMapBuildPageListsFrame VirtualShadowMapBuildPageListsPass::Prepare(
     const VirtualShadowMapBuildPageListsBindings&, const org::PassPrepareContext&) const {
-    const auto config = org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services));
+    const auto config = org::vsm::ReadResolutionConfig(m_services);
     return {config.maxPhysicalPages, config.pageTableResolution};
 }
 
@@ -62,7 +60,6 @@ void VirtualShadowMapBuildPageListsPass::Record(const VirtualShadowMapBuildPageL
     constants[VSM_BUILD_PAGE_LISTS_HEADER_DESCRIPTOR_INDEX] = recording.Index(bindings.header);
     constants[VSM_BUILD_PAGE_LISTS_PHYSICAL_PAGE_COUNT] = frame.maxPhysicalPages;
     constants[VSM_BUILD_PAGE_LISTS_PAGE_TABLE_RESOLUTION] = frame.pageTableResolution;
-    constants[VSM_BUILD_PAGE_LISTS_ALLOCATION_COUNT_DESCRIPTOR_INDEX] = recording.Index(bindings.allocationCount);
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants, 1);
 }
 

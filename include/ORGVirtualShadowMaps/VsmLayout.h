@@ -76,6 +76,7 @@ inline constexpr float VsmDefaultReceiverTraceMaxDistanceWorld = 256.0f;
 inline constexpr float VsmDefaultReceiverTraceUncertaintyScale = 1.5f;
 inline constexpr float VsmDefaultReceiverTraceDepthSafetyScale = 4.0f;
 inline constexpr uint32_t VsmMarkTileSize = 16u;
+inline constexpr uint32_t VsmMarkDepthBinCount = 32u;
 inline constexpr uint32_t VsmBlockPagesPerAxis = 4u;
 inline constexpr uint32_t VsmReceiverSubpagesPerAxis = 4u;
 inline constexpr uint32_t VsmMaxReceiverPageCount =
@@ -438,9 +439,10 @@ struct VsmMarkTileWorkItem
     uint32_t tileCoordY = 0u;
     uint32_t minDepthBits = 0x7F7FFFFFu;
     uint32_t maxDepthBits = 0u;
+    uint32_t depthBins = 0u; // the VsmMarkDepthBinCount bins of [min, max], even in log2(depth), that hold a pixel
 };
 
-static_assert(sizeof(VsmMarkTileWorkItem) == 16u, "VsmMarkTileWorkItem size must match HLSL");
+static_assert(sizeof(VsmMarkTileWorkItem) == 20u, "VsmMarkTileWorkItem size must match HLSL");
 
 struct VsmBlockMeta
 {
@@ -588,6 +590,10 @@ struct VsmStats
     uint32_t allocationDispatchGroupCount = 0u;
     uint32_t freePhysicalPageCount = 0u;
     uint32_t reusablePhysicalPageCount = 0u;
+    // Of the pages the frame's receivers need, resident or requested, those the automatic LOD bias cannot reduce: the local
+    // faces', which it does not apply to, and those of the sun's coarsest active clip.
+    uint32_t localPageCount = 0u;
+    uint32_t coarsestClipPageCount = 0u;
     uint32_t setupResetApplied = 0u;
     uint32_t markRequestOverflowCount = 0u;
     uint32_t setupResetForced = 0u;
@@ -691,7 +697,7 @@ struct VsmStats
 };
 
 static_assert(
-    sizeof(VsmStats) == (84u * sizeof(uint32_t)) + (19u * VsmMaxSupportedClipmapCount * sizeof(uint32_t)),
+    sizeof(VsmStats) == (86u * sizeof(uint32_t)) + (19u * VsmMaxSupportedClipmapCount * sizeof(uint32_t)),
     "VsmStats size must match HLSL");
 
 inline float VsmAutomaticDirectionalLodBiasFromBudget(uint32_t maxPhysicalPages, float autoLodBiasScale)

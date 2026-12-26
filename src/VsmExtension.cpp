@@ -134,6 +134,8 @@ void Build::MakeResources()
     const org::vsm::ResolutionSettings resolutionSettings = org::vsm::ReadResolutionSettings(m_services);
     r.backingResolution = org::vsm::ConfiguredBackingResolution(resolutionSettings);
     r.maxPhysicalPageCount = org::vsm::ConfiguredMaxPhysicalPageCapacity(resolutionSettings);
+    // The passes copy the services after this (every pass takes Resources() first).
+    m_services.pagePool = org::vsm::PagePoolSize{ r.backingResolution, r.maxPhysicalPageCount };
 
     const uint32_t maxShadowPhysicalPageCount = r.maxPhysicalPageCount;
     const uint32_t shadowAtlasPagesWide = VsmPhysicalAtlasPagesWideFromPhysicalPageCount(
@@ -555,7 +557,6 @@ void Extension::AppendPrelude(std::vector<org::ExternalPassDesc>& outPasses)
             services,
             r.pageTable,
             r.pageMetadata,
-            r.allocationCount,
             r.freePhysicalPages,
             r.reusablePhysicalPages,
             r.pageListHeader));

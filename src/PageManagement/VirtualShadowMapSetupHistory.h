@@ -50,6 +50,9 @@ struct SetupHistory {
     std::array<uint32_t, 4> atlasLayout{};
     // What each local light face rendered last frame. A face whose light or camera changed has its slices invalidated.
     std::array<LocalFace, VsmMaxLocalFaceCount> localFaces{};
+    // The page table slices the last frame could mark pages in (VsmActiveSliceCount): the next setup visits them all, those of
+    // released faces too, or their pages would count as visited for good and never be reused.
+    uint32_t sliceCount = 0u;
 
     // Nothing remembered: the next setup starts over.
     void Forget() {

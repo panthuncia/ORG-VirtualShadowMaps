@@ -51,7 +51,7 @@ void VirtualShadowMapClearDirtyBitsPass::Initialize()
 
 VirtualShadowMapClearDirtyBitsFrame VirtualShadowMapClearDirtyBitsPass::Prepare(
     const VirtualShadowMapClearDirtyBitsBindings&, const org::PassPrepareContext&) const {
-    return {org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services)).pageTableResolution,
+    return {org::vsm::ReadResolutionConfig(m_services).pageTableResolution,
         VsmActiveSliceCount(m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed))};
 }
 

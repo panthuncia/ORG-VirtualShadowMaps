@@ -101,4 +101,12 @@ ResolutionSettings ReadResolutionSettings(const Services& services)
     };
 }
 
+VsmResolutionConfig ReadResolutionConfig(const Services& services)
+{
+    const VsmResolutionConfig config = ResolveResolutionConfig(ReadResolutionSettings(services));
+    if (!services.pagePool) return config;
+    return VsmBuildResolutionConfig(config.virtualResolution, services.pagePool->physicalPageCount,
+        config.directionalLodBias, services.pagePool->backingResolution);
+}
+
 } // namespace org::vsm

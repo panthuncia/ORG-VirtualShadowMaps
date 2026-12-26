@@ -167,6 +167,7 @@ set(VSM_SHADER_ORG_MODULE_FILES
     "${VSM_ORG_MODULE_SHADER_DIR}/Modules/orgSceneContracts.hlsli"
     "${VSM_ORG_MODULE_SHADER_DIR}/Modules/orgLoadingUtils.hlsli"
     "${VSM_ORG_MODULE_SHADER_DIR}/Modules/orgWaveIntrinsics.hlsli"
+    "${VSM_ORG_MODULE_SHADER_DIR}/Modules/orgDispatch.hlsli"
     "${VSM_ORG_MODULE_SHADER_DIR}/Modules/orgRtasArgs.hlsli")
 target_sources(VsmCore PRIVATE ${VSM_SHADER_FILES})
 set_source_files_properties(${VSM_SHADER_FILES} PROPERTIES HEADER_FILE_ONLY ON)

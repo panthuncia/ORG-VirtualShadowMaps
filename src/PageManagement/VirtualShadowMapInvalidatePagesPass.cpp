@@ -1,6 +1,7 @@
 #include "PageManagement/VirtualShadowMapInvalidatePagesPass.h"
 #include "Render/PassBuilders.h"
 
+#include <algorithm>
 #include <vector>
 
 #include <ORGModuleServices/Modules/ModulePipelineService.h>
@@ -95,7 +96,7 @@ void VirtualShadowMapInvalidatePagesPass::Update(const org::UpdateExecutionConte
 VirtualShadowMapInvalidatePagesFrame VirtualShadowMapInvalidatePagesPass::Prepare(
     const VirtualShadowMapInvalidatePagesBindings&, const org::PassPrepareContext&) const
 {
-    return {org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services)).pageTableResolution, m_pendingBoundsCount, m_invalidateAllActiveClipmaps,
+    return {org::vsm::ReadResolutionConfig(m_services).pageTableResolution, m_pendingBoundsCount, m_invalidateAllActiveClipmaps,
         m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed)};
 }
 
@@ -115,7 +116,8 @@ void VirtualShadowMapInvalidatePagesPass::Record(const VirtualShadowMapInvalidat
     constants[VSM_INVALIDATE_ALL_ACTIVE_CLIPMAPS] = frame.invalidateAllActiveClipmaps ? 1u : 0u;
     if (frame.pendingBoundsCount != 0u || frame.invalidateAllActiveClipmaps) {
         const uint32_t workCount = frame.invalidateAllActiveClipmaps
-            ? frame.pageTableResolution * frame.pageTableResolution * VsmMaxSupportedClipmapCount
+            ? frame.pageTableResolution * frame.pageTableResolution *
+                (VsmFirstLocalSlice + std::min(frame.activeLocalFaceCount, VsmMaxLocalFaceCount) * VsmLocalSlicesPerFace)
             : frame.pendingBoundsCount;
         org::modules::record::DispatchCompute(recording, bindings.boundsPipeline, constants, (workCount + 63u) / 64u);
     }

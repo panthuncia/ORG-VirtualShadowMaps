@@ -53,7 +53,7 @@ void VirtualShadowMapGatherStatsPass::Initialize() {}
 
 VirtualShadowMapGatherStatsFrame VirtualShadowMapGatherStatsPass::Prepare(
     const VirtualShadowMapGatherStatsBindings&, const org::PassPrepareContext&) const {
-    return {org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services)).pageTableResolution,
+    return {org::vsm::ReadResolutionConfig(m_services).pageTableResolution,
         VsmActiveSliceCount(m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed))};
 }
 

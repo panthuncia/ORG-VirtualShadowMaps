@@ -62,7 +62,7 @@ void VirtualShadowMapResolveMarkedBlocksPass::Update(const org::UpdateExecutionC
 
 VirtualShadowMapResolveMarkedBlocksFrame VirtualShadowMapResolveMarkedBlocksPass::Prepare(
     const VirtualShadowMapResolveMarkedBlocksBindings&, const org::PassPrepareContext&) const {
-    return {m_activeClipmapCount, org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(m_services)).maxAllocationRequests};
+    return {m_activeClipmapCount, org::vsm::ReadResolutionConfig(m_services).maxAllocationRequests};
 }
 
 void VirtualShadowMapResolveMarkedBlocksPass::ShutdownPass() {}

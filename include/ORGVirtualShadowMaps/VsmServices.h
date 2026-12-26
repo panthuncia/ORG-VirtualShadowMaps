@@ -15,10 +15,18 @@ class ITelemetryService;
 // are required; settings and telemetry are optional (without a settings service every setting has its declared default).
 namespace org::vsm {
 
+// What a graph's physical page atlas, page info and page lists were made for.
+struct PagePoolSize {
+    uint32_t backingResolution = 0;
+    uint32_t physicalPageCount = 0;
+};
+
 struct Services {
     org::modules::IModulePipelineService* pipelines = nullptr;
     org::modules::ISettingsService* settings = nullptr;
     org::modules::ITelemetryService* telemetry = nullptr;
+    // Set by the build that made the pool, for its passes: the settings may change under a running graph, the pool does not.
+    std::optional<PagePoolSize> pagePool;
 
     // The host's services. Throws std::invalid_argument when the host offers no pipeline service.
     static Services FromHost(org::modules::IModuleHost& host);
@@ -39,8 +47,13 @@ struct Services {
 };
 
 struct ResolutionSettings;
+struct VsmResolutionConfig;
 
 // The resolution settings (ORGVirtualShadowMaps/VsmLayout.h) as the host's settings service holds them, or their declared defaults.
 ResolutionSettings ReadResolutionSettings(const Services& services);
+
+// What a pass runs with: the current settings, with the page counts of the pool its graph has (Services::pagePool), if any. Only
+// the bias follows a changed page count at once, as the host's clipmap cameras do.
+VsmResolutionConfig ReadResolutionConfig(const Services& services);
 
 } // namespace org::vsm

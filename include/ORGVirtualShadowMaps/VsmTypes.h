@@ -43,17 +43,19 @@ struct InvalidationBounds {
 
 struct InvalidationBatch {
     std::vector<InvalidationBounds> bounds;
-    bool invalidateAllActiveClipmaps = false;
+    bool invalidateAllActiveClipmaps = false; // the local lights' faces too
 };
 
 // Invalidations writers enqueue from any thread; the VSM drains them once a frame. On overflow the next drain invalidates
-// every active clipmap instead.
+// every page of the active clipmaps and local light faces instead.
 class InvalidationQueue {
 public:
     static constexpr uint32_t DefaultCapacity = 65536u;
 
     explicit InvalidationQueue(uint32_t capacity = DefaultCapacity);
     bool Enqueue(const InvalidationBounds& bounds);
+    // For a writer whose own list of changes ran over: the next drain invalidates every page.
+    void InvalidateAll();
     InvalidationBatch Drain(uint32_t dynamicSkinnedClipmapCount);
     uint64_t GetOverflowCount() const;
 

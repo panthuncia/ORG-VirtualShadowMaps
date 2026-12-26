@@ -44,6 +44,12 @@ bool InvalidationQueue::Enqueue(const InvalidationBounds& bounds)
     return true;
 }
 
+void InvalidationQueue::InvalidateAll()
+{
+    std::scoped_lock lock(m_mutex);
+    m_overflowed = true;
+}
+
 InvalidationBatch InvalidationQueue::Drain(uint32_t dynamicSkinnedClipmapCount)
 {
     std::scoped_lock lock(m_mutex);

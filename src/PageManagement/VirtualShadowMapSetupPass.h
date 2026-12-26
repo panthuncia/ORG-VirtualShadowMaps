@@ -30,7 +30,7 @@ struct VirtualShadowMapSetupBindings {
 };
 struct VirtualShadowMapSetupFrame {
     uint32_t pageTableResolution = 0;
-    uint32_t sliceCount = 0; // VsmActiveSliceCount() when prepared
+    uint32_t sliceCount = 0; // the slices in use this frame or the last
     uint32_t packedConfig0 = 0, packedConfig1 = 0;
     uint32_t packedFlags = 0;
     float autoBiasScale = 0.0f;
@@ -95,6 +95,7 @@ private:
     std::shared_ptr<org::PixelBuffer> m_physicalPagesTexture;       // read for its backing generation alone
     std::shared_ptr<org::PixelBuffer> m_staticPhysicalPagesTexture; // as the dynamic pages
     std::shared_ptr<org::vsm::SetupHistory> m_history;
+    uint32_t m_sliceCount = VsmFirstLocalSlice;
     bool m_firstSetup = true;
     // The graph's: its first frame has no linear depth of the frame before.
     bool m_previousMarkCameraValid = false;

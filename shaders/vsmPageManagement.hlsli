@@ -138,6 +138,8 @@ groupshared uint gVsmMarkTileMinDepthBits;
 
 groupshared uint gVsmMarkTileMaxDepthBits;
 
+groupshared uint gVsmMarkTileDepthBins;
+
 float VsmMaxAxisScale_RowVector(float4x4 M)
 {
     float3 ax = float3(M[0][0], M[0][1], M[0][2]);
@@ -392,17 +394,64 @@ void VsmStatsIncrementMarkResidentDirtyHit(RWStructuredBuffer<VsmStats> statsBuf
     VSM_STATS_INCREMENT(markResidentDirtyHits, clipmapIndex);
 }
 
-float VsmAllocationPercentage(VsmStats previousStats, uint physicalPageCount)
+// Counts a needed page the automatic LOD bias cannot reduce.
+void VsmStatsCountUnbiasablePage(RWStructuredBuffer<VsmStats> statsBuffer, uint slice, uint activeClipmapCount)
 {
-    const float safePhysicalPageCount = max((float)physicalPageCount, 1.0f);
-    const float requestCount = (float)previousStats.allocationRequestCount;
-    return requestCount / safePhysicalPageCount;
+    if (slice >= kVsmFirstLocalSlice)
+    {
+        InterlockedAdd(statsBuffer[0].localPageCount, 1u);
+    }
+    else if (slice + 1u >= activeClipmapCount)
+    {
+        InterlockedAdd(statsBuffer[0].coarsestClipPageCount, 1u);
+    }
 }
 
+// The pages the frame's receivers need: those resident and marked (neither free nor reusable when the page lists were built) and
+// those requested, without the excluded ones.
+uint VsmNeededPageCount(VsmStats previousStats, uint physicalPageCount, uint excludedPageCount)
+{
+    const uint availablePageCount = min(
+        previousStats.freePhysicalPageCount + previousStats.reusablePhysicalPageCount, physicalPageCount);
+    const uint neededPageCount = physicalPageCount - availablePageCount + previousStats.allocationRequestCount;
+    return neededPageCount - min(neededPageCount, excludedPageCount);
+}
+
+// neededPageCount over the pages of the pool that takenPageCount leaves. At least an eighth of the pool counts as left: when the
+// others fill it by themselves, no bias makes the rest fit, and blurring the sun beyond that share gains nothing.
+float VsmLoadOfRemainingPages(uint neededPageCount, uint takenPageCount, uint physicalPageCount)
+{
+    const uint remainingPageCount = max(
+        physicalPageCount - min(takenPageCount, physicalPageCount), max(physicalPageCount / 8u, 1u));
+    return (float)neededPageCount / (float)remainingPageCount;
+}
+
+// The sun's needed pages over those the local faces leave. Above 1 they do not fit.
+float VsmAllocationPercentage(VsmStats previousStats, uint physicalPageCount)
+{
+    return VsmLoadOfRemainingPages(
+        VsmNeededPageCount(previousStats, physicalPageCount, previousStats.localPageCount),
+        previousStats.localPageCount,
+        physicalPageCount);
+}
+
+// The same for the pages a higher bias still makes fewer: those of the coarsest clip count as taken. Judging these keeps the bias
+// from climbing once it has no effect. At most 1 whenever VsmAllocationPercentage is.
+float VsmBiasableAllocationPercentage(VsmStats previousStats, uint physicalPageCount)
+{
+    const uint unbiasablePageCount = previousStats.localPageCount + previousStats.coarsestClipPageCount;
+    return VsmLoadOfRemainingPages(
+        VsmNeededPageCount(previousStats, physicalPageCount, unbiasablePageCount),
+        unbiasablePageCount,
+        physicalPageCount);
+}
+
+// How much to add to the bias the load was measured with, to bring pages that do not fit down to the target load. Pages that fit
+// need none, however full the pool is.
 float VsmPressureFeedbackLodBias(float allocationPercentage, float autoLodBiasScale)
 {
     const float positiveScale = max(autoLodBiasScale, 0.0f);
-    if (positiveScale <= 0.0f)
+    if (positiveScale <= 0.0f || allocationPercentage <= 1.0f)
     {
         return 0.0f;
     }
@@ -430,16 +479,14 @@ float VsmSmoothPressureLodBias(
 
     const float targetAllocationPercentage = 0.8f;
     const float recoveryAllocationPercentage = 0.5f;
-    const float hardPressureAllocationPercentage = 1.0f;
     const float rampUpAlpha = 0.6f;
     const float rampDownAlpha = 0.02f;
     const uint rampDownHoldFrames = 32u;
     const bool overflowed = markRequestOverflowCount > 0u;
-    const bool hardPressured = allocationPercentage >= hardPressureAllocationPercentage;
     const bool overBudget = overflowed || allocationPercentage >= targetAllocationPercentage;
     const bool recoverySafe = !overflowed && allocationPercentage <= recoveryAllocationPercentage;
 
-    if (targetBias > previousBias || hardPressured)
+    if (targetBias > previousBias)
     {
         return clamp(lerp(previousBias, targetBias, rampUpAlpha), 0.0f, 8.0f);
     }
@@ -499,6 +546,7 @@ void VsmMarkVirtualShadowWrappedPage(
     const uint currentPageState = pageTable[pageCoords];
     if ((currentPageState & kVsmAllocatedMask) != 0u)
     {
+        VsmStatsCountUnbiasablePage(statsBuffer, clipmapIndex, activeClipmapCount);
         const uint physicalPageIndex =
             currentPageState &
             kVsmPhysicalPageIndexMask;
@@ -565,6 +613,8 @@ void VsmMarkVirtualShadowWrappedPage(
         return;
     }
 
+    // Before the overflow check, as the request count includes the requests that overflow.
+    VsmStatsCountUnbiasablePage(statsBuffer, clipmapIndex, activeClipmapCount);
     uint requestIndex = 0u;
     bool requestIndexValid = false;
     VsmWaveReserveRequestSlot(
@@ -723,7 +773,7 @@ uint VsmPredictedPageKey(VsmPredictedRawPage rawPage)
         VsmPredictedVirtualAddress(rawPage);
 }
 
-// A sphere's uv bounds in a local light face, false when the face cannot see it. Bounds that reach behind the face's
+// A sphere's uv bounds in a local light face, false when the face cannot see it. Bounds that reach across the face's
 // near plane cover the whole face.
 bool VsmProjectSphereToLocalFaceUvBounds(
     float3 centerWS,
@@ -734,6 +784,7 @@ bool VsmProjectSphereToLocalFaceUvBounds(
 {
     uvMin = 0.0f.xx;
     uvMax = 1.0f.xx;
+    uint behindCount = 0u;
     float2 ndcMin = 1.0e30f.xx;
     float2 ndcMax = -1.0e30f.xx;
     [unroll]
@@ -746,10 +797,15 @@ bool VsmProjectSphereToLocalFaceUvBounds(
         const float4 clip = mul(float4(centerWS + cornerOffset, 1.0f), faceCamera.viewProjection);
         if (clip.w <= 1.0e-6f || clip.z < 0.0f)
         {
-            return true;
+            ++behindCount;
+            continue;
         }
         ndcMin = min(ndcMin, clip.xy / clip.w);
         ndcMax = max(ndcMax, clip.xy / clip.w);
+    }
+    if (behindCount != 0u)
+    {
+        return behindCount != 8u;
     }
     if (ndcMax.x < -1.0f || ndcMin.x > 1.0f || ndcMax.y < -1.0f || ndcMin.y > 1.0f)
     {
@@ -1121,23 +1177,66 @@ float VsmViewRayLengthFromScreenUv(float2 screenUv, VsmMainCameraInfo camera)
     return max(length(viewPosH.xyz), 1.0e-5f);
 }
 
-float VsmRepresentativeDepthForClipmap(
-    float2 sampleUv,
+// The bin of a depth between a mark tile's nearest and farthest.
+uint VsmMarkDepthBin(float depth, float minDepth, float maxDepth)
+{
+    const float octaves = log2(maxDepth / minDepth);
+    return octaves > 0.0f
+        ? min((uint)(saturate(log2(depth / minDepth) / octaves) * (float)kVsmMarkDepthBinCount), kVsmMarkDepthBinCount - 1u)
+        : 0u;
+}
+
+// Takes the next span of at most binsPerSpan bins that starts and ends at a bin in depthBins, from nextBin on: its nearest and
+// farthest depth. False when no bin is left.
+bool VsmNextMarkDepthSpan(
+    uint depthBins,
+    uint binsPerSpan,
     float minDepth,
     float maxDepth,
-    VsmMainCameraInfo mainCamera,
+    inout uint nextBin,
+    out float spanMinDepth,
+    out float spanMaxDepth)
+{
+    spanMinDepth = minDepth;
+    spanMaxDepth = maxDepth;
+    const uint remaining = nextBin < kVsmMarkDepthBinCount ? depthBins & (0xFFFFFFFFu << nextBin) : 0u;
+    if (remaining == 0u)
+    {
+        return false;
+    }
+    const uint firstBin = firstbitlow(remaining);
+    nextBin = firstBin + binsPerSpan;
+    const uint lastBin = firstbithigh(nextBin < kVsmMarkDepthBinCount ? remaining & ((1u << nextBin) - 1u) : remaining);
+    const float octavesPerBin = log2(maxDepth / minDepth) / (float)kVsmMarkDepthBinCount;
+    spanMinDepth = minDepth * exp2(octavesPerBin * (float)firstBin);
+    spanMaxDepth = min(minDepth * exp2(octavesPerBin * (float)(lastBin + 1u)), maxDepth);
+    return true;
+}
+
+// The bins one rectangle of the sun's pages covers: an eighth of an octave of depth, a few pages of the clip selected there, so that
+// a stretch that runs diagonally in the light's view does not mark the whole square around it.
+uint VsmMarkSunBinsPerSpan(float minDepth, float maxDepth)
+{
+    const float octaves = log2(maxDepth / minDepth);
+    return octaves <= 0.125f ? kVsmMarkDepthBinCount : max((uint)(0.125f * (float)kVsmMarkDepthBinCount / octaves), 1u);
+}
+
+// The distances from the camera at which VsmSelectClipmapIndex selects a clip.
+float2 VsmClipmapDistanceRange(
+    uint clipmapIndex,
     float clip0TexelWorldSize,
     float directionalLodBias,
-    uint clipmapIndex)
+    uint activeClipmapCount)
 {
     const float pageCount = (float)kVsmFixedVirtualPageCountPerAxis;
     const float scaleRatio = pageCount > 0.0f ? max((pageCount - 2.0f) / pageCount, 0.0f) : 1.0f;
     const float clip0FrustumScale = 0.5f * max(clip0TexelWorldSize, kVsmMinTexelWorldSize) * (float)kVsmFixedVirtualResolution;
     const float baseScale = max(clip0FrustumScale * scaleRatio, kVsmMinTexelWorldSize);
-    const float clipLevelCenter = (float)clipmapIndex - directionalLodBias - 0.5f;
-    const float representativeDistance = baseScale * exp2(clipLevelCenter);
-    const float representativeDepth = representativeDistance / VsmViewRayLengthFromScreenUv(sampleUv, mainCamera);
-    return clamp(representativeDepth, min(minDepth, maxDepth), max(minDepth, maxDepth));
+    const float farLevel = (float)clipmapIndex - directionalLodBias;
+    // Every distance up to baseScale has the same level, the bias.
+    return float2(
+        clipmapIndex == 0u || farLevel < 1.0f ? 0.0f : baseScale * exp2(farLevel - 1.0f),
+        clipmapIndex + 1u >= activeClipmapCount ? 1.0e30f : baseScale * exp2(farLevel));
 }
 
 void VsmAccumulateTileProjectedBounds(
@@ -1161,9 +1260,11 @@ void VsmAccumulateTileProjectedBounds(
     shadowUvMax = max(shadowUvMax, shadowUv);
 }
 
-void VsmAccumulateTileProjectedBoundsForClipmap(
+// Adds the part of a depth span along one view ray whose receivers select targetClipmapIndex.
+void VsmAccumulateTileSpanBoundsForClipmap(
     float2 sampleUv,
-    float depth,
+    float spanMinDepth,
+    float spanMaxDepth,
     uint targetClipmapIndex,
     VsmMainCameraInfo mainCamera,
     float clip0TexelWorldSize,
@@ -1176,26 +1277,19 @@ void VsmAccumulateTileProjectedBoundsForClipmap(
     inout float maxProjectedZ,
     inout bool hasSample)
 {
-    const float3 positionWS = VsmWorldSpaceFromScreenUv(sampleUv, depth, mainCamera);
-    const uint selectedClipmapIndex = VsmSelectClipmapIndex(
-        positionWS,
-        mainCamera.positionWorldSpace.xyz,
-        clip0TexelWorldSize,
-        directionalLodBias,
-        activeClipmapCount);
-    if (selectedClipmapIndex != targetClipmapIndex)
+    const float2 clipDepths = VsmClipmapDistanceRange(
+        targetClipmapIndex, clip0TexelWorldSize, directionalLodBias, activeClipmapCount) /
+        VsmViewRayLengthFromScreenUv(sampleUv, mainCamera);
+    const float nearDepth = max(spanMinDepth, clipDepths.x);
+    const float farDepth = min(spanMaxDepth, clipDepths.y);
+    if (nearDepth > farDepth)
     {
         return;
     }
-
-    const float3 projected = VsmProjectWorldToShadowProjected(positionWS, shadowViewProjection);
-    minProjectedZ = min(minProjectedZ, projected.z);
-    maxProjectedZ = max(maxProjectedZ, projected.z);
-
-    float2 shadowUv = projected.xy * 0.5f + 0.5f;
-    shadowUv.y = 1.0f - shadowUv.y;
-    shadowUvMin = min(shadowUvMin, shadowUv);
-    shadowUvMax = max(shadowUvMax, shadowUv);
+    VsmAccumulateTileProjectedBounds(sampleUv, nearDepth, mainCamera, shadowViewProjection,
+        shadowUvMin, shadowUvMax, minProjectedZ, maxProjectedZ);
+    VsmAccumulateTileProjectedBounds(sampleUv, farDepth, mainCamera, shadowViewProjection,
+        shadowUvMin, shadowUvMax, minProjectedZ, maxProjectedZ);
     hasSample = true;
 }
 
@@ -1267,15 +1361,50 @@ void VsmMarkLocalFaceUvRect(
         markedBlockCountBuffer);
 }
 
-// Requests pages of local light faces for one mark tile: for each face its corners and centre at the tile's nearest and
-// farthest depth reach, the mips those receivers select, padded half a page. Only receivers request pages, as for the
-// sun's clips: a page no receiver selects is never allocated or rendered.
+// The stretch (0..1) of a segment within reach of a sphere's centre.
+bool VsmSegmentSphereStretch(float3 fromCenter, float3 segment, float reach, out float2 stretch)
+{
+    stretch = float2(0.0f, 1.0f);
+    const float lengthSquared = max(dot(segment, segment), 1.0e-12f);
+    const float closest = -dot(fromCenter, segment) / lengthSquared;
+    const float3 closestOffset = fromCenter + segment * closest;
+    const float halfSquared = (reach * reach - dot(closestOffset, closestOffset)) / lengthSquared;
+    if (halfSquared < 0.0f)
+    {
+        return false;
+    }
+    const float halfLength = sqrt(halfSquared);
+    stretch = float2(max(closest - halfLength, 0.0f), min(closest + halfLength, 1.0f));
+    return stretch.x <= stretch.y;
+}
+
+// Cuts a segment's stretch to where a plane distance, linear from startDistance to endDistance, is not negative.
+void VsmClipStretch(float startDistance, float endDistance, inout float2 stretch)
+{
+    if (startDistance < 0.0f && endDistance < 0.0f)
+    {
+        stretch = float2(1.0f, 0.0f);
+    }
+    else if (startDistance < 0.0f)
+    {
+        stretch.x = max(stretch.x, startDistance / (startDistance - endDistance));
+    }
+    else if (endDistance < 0.0f)
+    {
+        stretch.y = min(stretch.y, startDistance / (startDistance - endDistance));
+    }
+}
+
+// Requests pages of local light faces for one mark tile: for each face, the depths within the light's range that hold pixels, in
+// spans of at most a quarter of that range, and for each span its corners' and centre's rectangle at the mips they select, padded
+// half a page. Only receivers request pages, as for the sun's clips: a page no receiver selects is never allocated or rendered.
 void VsmMarkLocalFaceBlocks(
     float2 tileUvMin,
     float2 tileUvMax,
     float2 tileUvCenter,
     float minDepth,
     float maxDepth,
+    uint depthBins,
     VsmMainCameraInfo mainCamera,
     float screenHeight,
     RWStructuredBuffer<uint> markedBlockMasks,
@@ -1294,15 +1423,15 @@ void VsmMarkLocalFaceBlocks(
     // A screen pixel's world width per unit of view depth.
     const float pixelWorldSizePerDepth = 2.0f * abs(mainCamera.projectionInverse[1][1]) / max(screenHeight, 1.0f);
 
-    float3 positions[10];
-    float depths[10];
     const float2 sampleUvs[5] = { tileUvMin, float2(tileUvMax.x, tileUvMin.y), float2(tileUvMin.x, tileUvMax.y), tileUvMax, tileUvCenter };
-    [unroll]
-    for (uint i = 0u; i < 10u; ++i)
-    {
-        depths[i] = i < 5u ? minDepth : maxDepth;
-        positions[i] = VsmWorldSpaceFromScreenUv(sampleUvs[i % 5u], depths[i], mainCamera);
-    }
+    // The tile as a segment of its centre ray, and how far its corners lie from it.
+    const float3 segmentStart = VsmWorldSpaceFromScreenUv(tileUvCenter, minDepth, mainCamera);
+    const float3 segment = VsmWorldSpaceFromScreenUv(tileUvCenter, maxDepth, mainCamera) - segmentStart;
+    const float tileRadius = distance(
+        VsmWorldSpaceFromScreenUv(tileUvMin, maxDepth, mainCamera), segmentStart + segment);
+    // The world length of the farthest bin, the longest.
+    const float farthestBinLength = VsmViewRayLengthFromScreenUv(tileUvCenter, mainCamera) * maxDepth *
+        (1.0f - exp2(-log2(maxDepth / minDepth) / (float)kVsmMarkDepthBinCount));
 
     [loop]
     for (uint face = 0u; face < faceCount; ++face)
@@ -1317,37 +1446,85 @@ void VsmMarkLocalFaceBlocks(
         const float3 lightPosition = float3(info.worldOriginX, info.worldOriginY, info.worldOriginZ);
         const float lightRange = info.depthNear + info.depthRange;
 
-        // The tile's receivers at its nearest and at its farthest depth are marked apart: a tile across a depth edge
-        // (a railing before a courtyard) has the two far apart in the light's view, and one rectangle spanning both,
-        // at every mip between their footprints, requests pages no receiver needs.
-        [unroll]
-        for (uint depthSet = 0u; depthSet < 2u; ++depthSet)
+        // The stretch of the tile within the light's range.
+        float2 inRange;
+        if (!VsmSegmentSphereStretch(segmentStart - lightPosition, segment, lightRange + tileRadius, inRange))
+        {
+            continue;
+        }
+        const uint nearBin = VsmMarkDepthBin(lerp(minDepth, maxDepth, inRange.x), minDepth, maxDepth);
+        const uint farBin = VsmMarkDepthBin(lerp(minDepth, maxDepth, inRange.y), minDepth, maxDepth);
+        const uint faceBins = depthBins & (0xFFFFFFFFu << nearBin) & (0xFFFFFFFFu >> (kVsmMarkDepthBinCount - 1u - farBin));
+        const uint binsPerSpan = max((uint)min(
+            0.25f * lightRange / max(farthestBinLength, 1.0e-6f), (float)kVsmMarkDepthBinCount), 1u);
+        // How fast a point's clip-space distance to the face's side planes grows with its world distance.
+        const float3 wGradient = float3(
+            shadowCamera.viewProjection[0][3], shadowCamera.viewProjection[1][3], shadowCamera.viewProjection[2][3]);
+        const float2 sideGradient = float2(
+            length(wGradient - float3(
+                shadowCamera.viewProjection[0][0], shadowCamera.viewProjection[1][0], shadowCamera.viewProjection[2][0])),
+            length(wGradient - float3(
+                shadowCamera.viewProjection[0][1], shadowCamera.viewProjection[1][1], shadowCamera.viewProjection[2][1])));
+
+        // Spans apart from each other: a tile across a depth edge (a railing before a courtyard) has its two sides far apart in
+        // the light's view, and one rectangle spanning both, at every mip between their footprints, requests pages no receiver
+        // needs. A tile along a long floor has receivers all the way between its ends.
+        uint nextBin = 0u;
+        float spanMinDepth;
+        float spanMaxDepth;
+        [loop]
+        while (VsmNextMarkDepthSpan(faceBins, binsPerSpan, minDepth, maxDepth, nextBin, spanMinDepth, spanMaxDepth))
         {
             float2 uvMin = 1.0e30f.xx;
             float2 uvMax = -1.0e30f.xx;
             float mipMin = 1.0e30f;
             float mipMax = -1.0e30f;
+            // Each sample ray is cut to the face and the light's range before its ends are taken: near the light the face is
+            // narrower than a span, whose own ends can both lie outside it. Uv and mip are monotonic between the cut ends. The
+            // tile's width at the span as a margin keeps the receivers between the rays.
+            const float margin = 2.0f * tileRadius * spanMaxDepth / maxDepth;
+            const float4 sideMargin = (margin * sideGradient).xxyy;
             [unroll]
-            for (uint s = 0u; s < 5u; ++s)
+            for (uint i = 0u; i < 5u; ++i)
             {
-                const uint i = depthSet * 5u + s;
-                if (distance(positions[i], lightPosition) > lightRange)
+                const float3 start = VsmWorldSpaceFromScreenUv(sampleUvs[i], spanMinDepth, mainCamera);
+                const float3 end = VsmWorldSpaceFromScreenUv(sampleUvs[i], spanMaxDepth, mainCamera);
+                float2 inFace;
+                if (!VsmSegmentSphereStretch(start - lightPosition, end - start, lightRange + margin, inFace))
                 {
                     continue;
                 }
-                const float4 clip = mul(float4(positions[i], 1.0f), shadowCamera.viewProjection);
-                if (clip.w <= 0.0f || clip.z < 0.0f || clip.z > clip.w || abs(clip.x) > clip.w || abs(clip.y) > clip.w)
+                const float4 startClip = mul(float4(start, 1.0f), shadowCamera.viewProjection);
+                const float4 endClip = mul(float4(end, 1.0f), shadowCamera.viewProjection);
+                const float4 startSides = startClip.w + float4(startClip.x, -startClip.x, startClip.y, -startClip.y) + sideMargin;
+                const float4 endSides = endClip.w + float4(endClip.x, -endClip.x, endClip.y, -endClip.y) + sideMargin;
+                VsmClipStretch(startClip.z, endClip.z, inFace);
+                VsmClipStretch(startSides.x, endSides.x, inFace);
+                VsmClipStretch(startSides.y, endSides.y, inFace);
+                VsmClipStretch(startSides.z, endSides.z, inFace);
+                VsmClipStretch(startSides.w, endSides.w, inFace);
+                if (inFace.x > inFace.y)
                 {
                     continue;
                 }
-                const float2 faceUv = float2(clip.x / clip.w * 0.5f + 0.5f, 0.5f - clip.y / clip.w * 0.5f);
-                uvMin = min(uvMin, faceUv);
-                uvMax = max(uvMax, faceUv);
-                // The face's own bias, as the lookup uses: a moving light's faces are coarser (VirtualShadowMapSetupPass).
-                const float mip = VsmLocalContinuousMip(
-                    pixelWorldSizePerDepth * depths[i], info.texelWorldSize * clip.w, info.directionalLodBias);
-                mipMin = min(mipMin, mip);
-                mipMax = max(mipMax, mip);
+                [unroll]
+                for (uint stretchEnd = 0u; stretchEnd < 2u; ++stretchEnd)
+                {
+                    const float along = stretchEnd == 0u ? inFace.x : inFace.y;
+                    const float4 clip = lerp(startClip, endClip, along);
+                    // In front of the near plane, so only rounding can bring w to 0.
+                    const float viewDepth = max(clip.w, 1.0e-6f);
+                    const float2 faceUv = saturate(float2(clip.x / viewDepth * 0.5f + 0.5f, 0.5f - clip.y / viewDepth * 0.5f));
+                    uvMin = min(uvMin, faceUv);
+                    uvMax = max(uvMax, faceUv);
+                    // The face's own bias, as the lookup uses: a moving light's faces are coarser (VirtualShadowMapSetupPass).
+                    const float mip = VsmLocalContinuousMip(
+                        pixelWorldSizePerDepth * lerp(spanMinDepth, spanMaxDepth, along),
+                        info.texelWorldSize * viewDepth,
+                        info.directionalLodBias);
+                    mipMin = min(mipMin, mip);
+                    mipMax = max(mipMax, mip);
+                }
             }
             if (mipMin > mipMax)
             {

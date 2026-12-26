@@ -14,7 +14,7 @@ namespace org::vsm {
 
 struct VirtualShadowMapBuildPageListsBindings {
     org::modules::ModulePipeline pipeline;
-    org::DeclaredViewToken pageTable, pageMetadata, allocationCount;
+    org::DeclaredViewToken pageTable, pageMetadata;
     org::DeclaredViewToken freePages, reusablePages, header;
 };
 
@@ -30,7 +30,6 @@ public:
         org::vsm::Services services,
         std::shared_ptr<org::PixelBuffer> pageTableTexture,
         std::shared_ptr<org::Buffer> pageMetadataBuffer,
-        std::shared_ptr<org::Buffer> allocationCountBuffer,
         std::shared_ptr<org::Buffer> freePhysicalPagesBuffer,
         std::shared_ptr<org::Buffer> reusablePhysicalPagesBuffer,
         std::shared_ptr<org::Buffer> pageListHeaderBuffer);
@@ -47,7 +46,6 @@ private:
     org::vsm::Services m_services;
     std::shared_ptr<org::PixelBuffer> m_pageTableTexture;
     std::shared_ptr<org::Buffer> m_pageMetadataBuffer;
-    std::shared_ptr<org::Buffer> m_allocationCountBuffer;
     std::shared_ptr<org::Buffer> m_freePhysicalPagesBuffer;
     std::shared_ptr<org::Buffer> m_reusablePhysicalPagesBuffer;
     std::shared_ptr<org::Buffer> m_pageListHeaderBuffer;

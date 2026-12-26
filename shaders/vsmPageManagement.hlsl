@@ -437,14 +437,18 @@ void VsmSetupCSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
         const float currentAllocationPercentage = VsmAllocationPercentage(
             previousStats,
             VSM_SETUP_PHYSICAL_PAGE_COUNT);
-        const float targetPressureLodBias = VSM_SETUP_AUTO_BIAS_ENABLED != 0u
-            ? VsmPressureFeedbackLodBias(
-                currentAllocationPercentage,
-                asfloat(VSM_SETUP_AUTO_BIAS_SCALE_AS_UINT))
-            : 0.0f;
         const float previousSmoothedPressureLodBias = VSM_SETUP_RESET_RESOURCES != 0u
             ? 0.0f
             : previousStats.smoothedPressureLodBias;
+        const float pressureLodBias = VSM_SETUP_AUTO_BIAS_ENABLED != 0u
+            ? VsmPressureFeedbackLodBias(
+                VsmBiasableAllocationPercentage(previousStats, VSM_SETUP_PHYSICAL_PAGE_COUNT),
+                asfloat(VSM_SETUP_AUTO_BIAS_SCALE_AS_UINT))
+            : 0.0f;
+        // The load was measured with the previous bias, so what is still missing goes on top of it.
+        const float targetPressureLodBias = pressureLodBias > 0.0f
+            ? min(previousSmoothedPressureLodBias + pressureLodBias, 8.0f)
+            : 0.0f;
         const uint previousFramesSinceOverBudget = VSM_SETUP_RESET_RESOURCES != 0u
             ? 0u
             : previousStats.framesSinceOverBudget;
@@ -490,6 +494,10 @@ void VsmSetupCSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
                 previousStats.cumulativeUpgradeInvalidationInputCount;
             statsBuffer[0].cumulativeUpgradeInvalidationAllocatedPageTouchCount =
                 previousStats.cumulativeUpgradeInvalidationAllocatedPageTouchCount;
+            statsBuffer[0].cumulativeUpgradeCandidateAppendOverflowCount =
+                previousStats.cumulativeUpgradeCandidateAppendOverflowCount;
+            statsBuffer[0].cumulativeUpgradeQueueOverflowCount =
+                previousStats.cumulativeUpgradeQueueOverflowCount;
         }
         if (VSM_SETUP_RESET_RESOURCES != 0u)
         {
@@ -1007,21 +1015,29 @@ void VsmBuildMarkTilesCSMain(
         gVsmMarkTileHasGeometry = 0u;
         gVsmMarkTileMinDepthBits = 0x7F7FFFFFu;
         gVsmMarkTileMaxDepthBits = 0u;
+        gVsmMarkTileDepthBins = 0u;
     }
     GroupMemoryBarrierWithGroupSync();
 
     const uint2 pixel = groupId.xy * kVsmMarkTileSize + groupThreadId.xy;
+    uint depthBits = 0x7F7FFFFFu;
     if (pixel.x < VSM_BUILD_MARK_TILES_SCREEN_WIDTH &&
         pixel.y < VSM_BUILD_MARK_TILES_SCREEN_HEIGHT)
     {
         Texture2D<float> depthTexture = VsmHostPrimaryLinearDepth();
-        const uint depthBits = asuint(depthTexture[pixel]);
+        depthBits = asuint(depthTexture[pixel]);
         if (depthBits != 0x7F7FFFFFu)
         {
             InterlockedOr(gVsmMarkTileHasGeometry, 1u);
             InterlockedMin(gVsmMarkTileMinDepthBits, depthBits);
             InterlockedMax(gVsmMarkTileMaxDepthBits, depthBits);
         }
+    }
+    GroupMemoryBarrierWithGroupSync();
+    if (depthBits != 0x7F7FFFFFu)
+    {
+        InterlockedOr(gVsmMarkTileDepthBins, 1u << VsmMarkDepthBin(
+            asfloat(depthBits), asfloat(gVsmMarkTileMinDepthBits), asfloat(gVsmMarkTileMaxDepthBits)));
     }
     GroupMemoryBarrierWithGroupSync();
 
@@ -1041,6 +1057,7 @@ void VsmBuildMarkTilesCSMain(
             tileWorkItem.tileCoordY = groupId.y;
             tileWorkItem.minDepthBits = gVsmMarkTileMinDepthBits;
             tileWorkItem.maxDepthBits = gVsmMarkTileMaxDepthBits;
+            tileWorkItem.depthBins = gVsmMarkTileDepthBins;
             tileWorkBuffer[tileIndex] = tileWorkItem;
         }
     }
@@ -1096,6 +1113,7 @@ void VsmMarkBlocksCSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
         tileUvCenter,
         minDepth,
         maxDepth,
+        tileWork.depthBins,
         mainCamera,
         screenSize.y,
         markedBlockMasks,
@@ -1106,231 +1124,174 @@ void VsmMarkBlocksCSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
         return;
     }
 
-    uint minClipmapIndex = activeClipmapCount - 1u;
-    uint maxClipmapIndex = 0u;
-#define VSM_ACCUMULATE_TILE_CLIPMAP(sampleUvValue, depthValue) \
-    VsmAccumulateTileClipmapRange( \
-        sampleUvValue, \
-        depthValue, \
-        mainCamera, \
-        markClipmapDataBuffer[0].texelWorldSize, \
-        markClipmapDataBuffer[0].directionalLodBias, \
-        activeClipmapCount, \
-        minClipmapIndex, \
-        maxClipmapIndex)
-
-    VSM_ACCUMULATE_TILE_CLIPMAP(tileUvMin, minDepth);
-    VSM_ACCUMULATE_TILE_CLIPMAP(float2(tileUvMax.x, tileUvMin.y), minDepth);
-    VSM_ACCUMULATE_TILE_CLIPMAP(float2(tileUvMin.x, tileUvMax.y), minDepth);
-    VSM_ACCUMULATE_TILE_CLIPMAP(tileUvMax, minDepth);
-    VSM_ACCUMULATE_TILE_CLIPMAP(tileUvCenter, minDepth);
-    VSM_ACCUMULATE_TILE_CLIPMAP(tileUvMin, maxDepth);
-    VSM_ACCUMULATE_TILE_CLIPMAP(float2(tileUvMax.x, tileUvMin.y), maxDepth);
-    VSM_ACCUMULATE_TILE_CLIPMAP(float2(tileUvMin.x, tileUvMax.y), maxDepth);
-    VSM_ACCUMULATE_TILE_CLIPMAP(tileUvMax, maxDepth);
-    VSM_ACCUMULATE_TILE_CLIPMAP(tileUvCenter, maxDepth);
-
-#undef VSM_ACCUMULATE_TILE_CLIPMAP
-
+    // One rectangle per clip and per span of depths that hold pixels: a tile over a long stretch of ground reaches several clips,
+    // and each needs the pages under its own part of the stretch, but none under the empty depths of a tile across an edge.
+    const float2 sampleUvs[5] = { tileUvMin, float2(tileUvMax.x, tileUvMin.y), float2(tileUvMin.x, tileUvMax.y), tileUvMax, tileUvCenter };
+    const float clip0TexelWorldSize = markClipmapDataBuffer[0].texelWorldSize;
+    const float directionalLodBias = markClipmapDataBuffer[0].directionalLodBias;
+    const uint binsPerSpan = VsmMarkSunBinsPerSpan(minDepth, maxDepth);
+    uint nextBin = 0u;
+    float spanMinDepth;
+    float spanMaxDepth;
     [loop]
-    for (uint clipmapIndex = minClipmapIndex; clipmapIndex <= maxClipmapIndex; ++clipmapIndex)
+    while (VsmNextMarkDepthSpan(tileWork.depthBins, binsPerSpan, minDepth, maxDepth, nextBin, spanMinDepth, spanMaxDepth))
     {
-        const VsmClipmapInfo clipmapData = markClipmapDataBuffer[clipmapIndex];
-        if (!VsmClipmapIsValid(clipmapData))
+        uint minClipmapIndex = activeClipmapCount - 1u;
+        uint maxClipmapIndex = 0u;
+        [unroll]
+        for (uint rangeSample = 0u; rangeSample < 10u; ++rangeSample)
         {
-            continue;
+            VsmAccumulateTileClipmapRange(
+                sampleUvs[rangeSample % 5u],
+                rangeSample < 5u ? spanMinDepth : spanMaxDepth,
+                mainCamera,
+                clip0TexelWorldSize,
+                directionalLodBias,
+                activeClipmapCount,
+                minClipmapIndex,
+                maxClipmapIndex);
         }
 
-        float2 shadowUvMin = float2(1.0e30f, 1.0e30f);
-        float2 shadowUvMax = float2(-1.0e30f, -1.0e30f);
-        float minProjectedZ = 1.0e30f;
-        float maxProjectedZ = -1.0e30f;
-        bool hasClipmapSample = false;
-
-#define VSM_ACCUMULATE_TILE_BOUNDS(sampleUvValue, depthValue) \
-        VsmAccumulateTileProjectedBoundsForClipmap( \
-            sampleUvValue, \
-            depthValue, \
-            clipmapIndex, \
-            mainCamera, \
-            markClipmapDataBuffer[0].texelWorldSize, \
-            markClipmapDataBuffer[0].directionalLodBias, \
-            activeClipmapCount, \
-            markSliceCameras[clipmapIndex].viewProjection, \
-            shadowUvMin, \
-            shadowUvMax, \
-            minProjectedZ, \
-            maxProjectedZ, \
-            hasClipmapSample)
-
-        VSM_ACCUMULATE_TILE_BOUNDS(tileUvMin, minDepth);
-        VSM_ACCUMULATE_TILE_BOUNDS(float2(tileUvMax.x, tileUvMin.y), minDepth);
-        VSM_ACCUMULATE_TILE_BOUNDS(float2(tileUvMin.x, tileUvMax.y), minDepth);
-        VSM_ACCUMULATE_TILE_BOUNDS(tileUvMax, minDepth);
-        VSM_ACCUMULATE_TILE_BOUNDS(tileUvCenter, minDepth);
-        VSM_ACCUMULATE_TILE_BOUNDS(tileUvMin, maxDepth);
-        VSM_ACCUMULATE_TILE_BOUNDS(float2(tileUvMax.x, tileUvMin.y), maxDepth);
-        VSM_ACCUMULATE_TILE_BOUNDS(float2(tileUvMin.x, tileUvMax.y), maxDepth);
-        VSM_ACCUMULATE_TILE_BOUNDS(tileUvMax, maxDepth);
-        VSM_ACCUMULATE_TILE_BOUNDS(tileUvCenter, maxDepth);
-        VSM_ACCUMULATE_TILE_BOUNDS(
-            tileUvMin,
-            VsmRepresentativeDepthForClipmap(
-                tileUvMin,
-                minDepth,
-                maxDepth,
-                mainCamera,
-                markClipmapDataBuffer[0].texelWorldSize,
-                markClipmapDataBuffer[0].directionalLodBias,
-                clipmapIndex));
-        VSM_ACCUMULATE_TILE_BOUNDS(
-            float2(tileUvMax.x, tileUvMin.y),
-            VsmRepresentativeDepthForClipmap(
-                float2(tileUvMax.x, tileUvMin.y),
-                minDepth,
-                maxDepth,
-                mainCamera,
-                markClipmapDataBuffer[0].texelWorldSize,
-                markClipmapDataBuffer[0].directionalLodBias,
-                clipmapIndex));
-        VSM_ACCUMULATE_TILE_BOUNDS(
-            float2(tileUvMin.x, tileUvMax.y),
-            VsmRepresentativeDepthForClipmap(
-                float2(tileUvMin.x, tileUvMax.y),
-                minDepth,
-                maxDepth,
-                mainCamera,
-                markClipmapDataBuffer[0].texelWorldSize,
-                markClipmapDataBuffer[0].directionalLodBias,
-                clipmapIndex));
-        VSM_ACCUMULATE_TILE_BOUNDS(
-            tileUvMax,
-            VsmRepresentativeDepthForClipmap(
-                tileUvMax,
-                minDepth,
-                maxDepth,
-                mainCamera,
-                markClipmapDataBuffer[0].texelWorldSize,
-                markClipmapDataBuffer[0].directionalLodBias,
-                clipmapIndex));
-        VSM_ACCUMULATE_TILE_BOUNDS(
-            tileUvCenter,
-            VsmRepresentativeDepthForClipmap(
-                tileUvCenter,
-                minDepth,
-                maxDepth,
-                mainCamera,
-                markClipmapDataBuffer[0].texelWorldSize,
-                markClipmapDataBuffer[0].directionalLodBias,
-                clipmapIndex));
-
-#undef VSM_ACCUMULATE_TILE_BOUNDS
-
-        if (!hasClipmapSample)
+        [loop]
+        for (uint clipmapIndex = minClipmapIndex; clipmapIndex <= maxClipmapIndex; ++clipmapIndex)
         {
-            continue;
-        }
-
-        if (maxProjectedZ < 0.0f || minProjectedZ > 1.0f)
-        {
-            continue;
-        }
-
-        const float2 pagePaddingUv = 0.5f / max((float)kVsmMaxPageTableResolution, 1.0f);
-        shadowUvMin = saturate(shadowUvMin - pagePaddingUv);
-        shadowUvMax = saturate(shadowUvMax + pagePaddingUv);
-
-        const uint2 logicalPageMin = VsmVirtualPageCoordsFromUv(shadowUvMin, clipmapData);
-        const uint2 logicalPageMax = VsmVirtualPageCoordsFromUv(shadowUvMax, clipmapData);
-
-        if (VSM_MARK_BLOCKS_RECEIVER_MASK_ENABLED != 0u)
-        {
-            const uint receiverSubpagesPerAxis =
-                VSM_MARK_BLOCKS_RECEIVER_MASK_ENABLED;
-            const uint receiverResolution =
-                kVsmMaxPageTableResolution * receiverSubpagesPerAxis;
-            uint2 receiverSubpageMin =
-                VsmReceiverSubpageCoordsFromUv(
-                    shadowUvMin, kVsmMaxPageTableResolution, receiverSubpagesPerAxis);
-            uint2 receiverSubpageMax =
-                VsmReceiverSubpageCoordsFromUv(
-                    shadowUvMax, kVsmMaxPageTableResolution, receiverSubpagesPerAxis);
-            // One-subcell conservative dilation protects thin receivers and
-            // fractional-page projection boundaries.
-            receiverSubpageMin = uint2(
-                receiverSubpageMin.x > 0u ? receiverSubpageMin.x - 1u : 0u,
-                receiverSubpageMin.y > 0u ? receiverSubpageMin.y - 1u : 0u);
-            receiverSubpageMax = min(receiverSubpageMax + 1u, receiverResolution - 1u);
-            const uint2 receiverPageMin = receiverSubpageMin / receiverSubpagesPerAxis;
-            const uint2 receiverPageMax = receiverSubpageMax / receiverSubpagesPerAxis;
-
-            [loop]
-            for (uint pageY = receiverPageMin.y; pageY <= receiverPageMax.y; ++pageY)
+            const VsmClipmapInfo clipmapData = markClipmapDataBuffer[clipmapIndex];
+            if (!VsmClipmapIsValid(clipmapData))
             {
+                continue;
+            }
+
+            float2 shadowUvMin = float2(1.0e30f, 1.0e30f);
+            float2 shadowUvMax = float2(-1.0e30f, -1.0e30f);
+            float minProjectedZ = 1.0e30f;
+            float maxProjectedZ = -1.0e30f;
+            bool hasClipmapSample = false;
+            [unroll]
+            for (uint boundsSample = 0u; boundsSample < 5u; ++boundsSample)
+            {
+                VsmAccumulateTileSpanBoundsForClipmap(
+                    sampleUvs[boundsSample],
+                    spanMinDepth,
+                    spanMaxDepth,
+                    clipmapIndex,
+                    mainCamera,
+                    clip0TexelWorldSize,
+                    directionalLodBias,
+                    activeClipmapCount,
+                    markSliceCameras[clipmapIndex].viewProjection,
+                    shadowUvMin,
+                    shadowUvMax,
+                    minProjectedZ,
+                    maxProjectedZ,
+                    hasClipmapSample);
+            }
+
+            if (!hasClipmapSample)
+            {
+                continue;
+            }
+
+            if (maxProjectedZ < 0.0f || minProjectedZ > 1.0f)
+            {
+                continue;
+            }
+
+            const float2 pagePaddingUv = 0.5f / max((float)kVsmMaxPageTableResolution, 1.0f);
+            shadowUvMin = saturate(shadowUvMin - pagePaddingUv);
+            shadowUvMax = saturate(shadowUvMax + pagePaddingUv);
+
+            const uint2 logicalPageMin = VsmVirtualPageCoordsFromUv(shadowUvMin, clipmapData);
+            const uint2 logicalPageMax = VsmVirtualPageCoordsFromUv(shadowUvMax, clipmapData);
+
+            if (VSM_MARK_BLOCKS_RECEIVER_MASK_ENABLED != 0u)
+            {
+                const uint receiverSubpagesPerAxis =
+                    VSM_MARK_BLOCKS_RECEIVER_MASK_ENABLED;
+                const uint receiverResolution =
+                    kVsmMaxPageTableResolution * receiverSubpagesPerAxis;
+                uint2 receiverSubpageMin =
+                    VsmReceiverSubpageCoordsFromUv(
+                        shadowUvMin, kVsmMaxPageTableResolution, receiverSubpagesPerAxis);
+                uint2 receiverSubpageMax =
+                    VsmReceiverSubpageCoordsFromUv(
+                        shadowUvMax, kVsmMaxPageTableResolution, receiverSubpagesPerAxis);
+                // One-subcell conservative dilation protects thin receivers and
+                // fractional-page projection boundaries.
+                receiverSubpageMin = uint2(
+                    receiverSubpageMin.x > 0u ? receiverSubpageMin.x - 1u : 0u,
+                    receiverSubpageMin.y > 0u ? receiverSubpageMin.y - 1u : 0u);
+                receiverSubpageMax = min(receiverSubpageMax + 1u, receiverResolution - 1u);
+                const uint2 receiverPageMin = receiverSubpageMin / receiverSubpagesPerAxis;
+                const uint2 receiverPageMax = receiverSubpageMax / receiverSubpagesPerAxis;
+
                 [loop]
-                for (uint pageX = receiverPageMin.x; pageX <= receiverPageMax.x; ++pageX)
+                for (uint pageY = receiverPageMin.y; pageY <= receiverPageMax.y; ++pageY)
                 {
-                    const uint2 pageCoord = uint2(pageX, pageY);
-                    const uint2 receiverMask = VsmReceiverMaskForPageRect(
-                        receiverSubpageMin,
-                        receiverSubpageMax,
-                        pageCoord,
-                        receiverSubpagesPerAxis);
-                    if (any(receiverMask != 0u))
+                    [loop]
+                    for (uint pageX = receiverPageMin.x; pageX <= receiverPageMax.x; ++pageX)
                     {
-                        const uint maskIndex = VsmReceiverPageLinearIndex(
-                            pageCoord, clipmapIndex);
-                        uint ignoredPreviousMask = 0u;
-                        if (receiverSubpagesPerAxis == 8u)
+                        const uint2 pageCoord = uint2(pageX, pageY);
+                        const uint2 receiverMask = VsmReceiverMaskForPageRect(
+                            receiverSubpageMin,
+                            receiverSubpageMax,
+                            pageCoord,
+                            receiverSubpagesPerAxis);
+                        if (any(receiverMask != 0u))
                         {
-                            RWStructuredBuffer<uint2> receiverSubpageMasks =
-                                ResourceDescriptorHeap[
-                                    VSM_MARK_BLOCKS_RECEIVER_MASK_DESCRIPTOR_INDEX];
-                            InterlockedOr(receiverSubpageMasks[maskIndex].x, receiverMask.x, ignoredPreviousMask);
-                            InterlockedOr(receiverSubpageMasks[maskIndex].y, receiverMask.y, ignoredPreviousMask);
-                        }
-                        else
-                        {
-                            RWStructuredBuffer<uint> receiverSubpageMasks =
-                                ResourceDescriptorHeap[
-                                    VSM_MARK_BLOCKS_RECEIVER_MASK_DESCRIPTOR_INDEX];
-                            InterlockedOr(receiverSubpageMasks[maskIndex], receiverMask.x, ignoredPreviousMask);
+                            const uint maskIndex = VsmReceiverPageLinearIndex(
+                                pageCoord, clipmapIndex);
+                            uint ignoredPreviousMask = 0u;
+                            if (receiverSubpagesPerAxis == 8u)
+                            {
+                                RWStructuredBuffer<uint2> receiverSubpageMasks =
+                                    ResourceDescriptorHeap[
+                                        VSM_MARK_BLOCKS_RECEIVER_MASK_DESCRIPTOR_INDEX];
+                                InterlockedOr(receiverSubpageMasks[maskIndex].x, receiverMask.x, ignoredPreviousMask);
+                                InterlockedOr(receiverSubpageMasks[maskIndex].y, receiverMask.y, ignoredPreviousMask);
+                            }
+                            else
+                            {
+                                RWStructuredBuffer<uint> receiverSubpageMasks =
+                                    ResourceDescriptorHeap[
+                                        VSM_MARK_BLOCKS_RECEIVER_MASK_DESCRIPTOR_INDEX];
+                                InterlockedOr(receiverSubpageMasks[maskIndex], receiverMask.x, ignoredPreviousMask);
+                            }
                         }
                     }
                 }
             }
-        }
 
-        const uint2 logicalBlockMin = VsmBlockCoordFromPageCoord(logicalPageMin);
-        const uint2 logicalBlockMax = VsmBlockCoordFromPageCoord(logicalPageMax);
+            const uint2 logicalBlockMin = VsmBlockCoordFromPageCoord(logicalPageMin);
+            const uint2 logicalBlockMax = VsmBlockCoordFromPageCoord(logicalPageMax);
 
-        [loop]
-        for (uint blockY = logicalBlockMin.y; blockY <= logicalBlockMax.y; ++blockY)
-        {
             [loop]
-            for (uint blockX = logicalBlockMin.x; blockX <= logicalBlockMax.x; ++blockX)
+            for (uint blockY = logicalBlockMin.y; blockY <= logicalBlockMax.y; ++blockY)
             {
-                const uint2 blockCoord = uint2(blockX, blockY);
-                const uint2 blockOriginPage = VsmBlockOriginFromBlockCoord(blockCoord);
-                const uint activeMask = VsmBlockMaskForPageRect(
-                    logicalPageMin,
-                    logicalPageMax,
-                    blockOriginPage);
-                if (activeMask == 0u)
+                [loop]
+                for (uint blockX = logicalBlockMin.x; blockX <= logicalBlockMax.x; ++blockX)
                 {
-                    continue;
-                }
-
-                const uint blockLinearIndex = VsmBlockLinearIndex(blockCoord, clipmapIndex);
-                uint previousMask = 0u;
-                InterlockedOr(markedBlockMasks[blockLinearIndex], activeMask, previousMask);
-                if (previousMask == 0u)
-                {
-                    uint blockListIndex = 0u;
-                    InterlockedAdd(markedBlockCountBuffer[0], 1u, blockListIndex);
-                    if (blockListIndex < kVsmMaxMarkedBlockCount)
+                    const uint2 blockCoord = uint2(blockX, blockY);
+                    const uint2 blockOriginPage = VsmBlockOriginFromBlockCoord(blockCoord);
+                    const uint activeMask = VsmBlockMaskForPageRect(
+                        logicalPageMin,
+                        logicalPageMax,
+                        blockOriginPage);
+                    if (activeMask == 0u)
                     {
-                        markedBlockList[blockListIndex] = blockLinearIndex;
+                        continue;
+                    }
+
+                    const uint blockLinearIndex = VsmBlockLinearIndex(blockCoord, clipmapIndex);
+                    uint previousMask = 0u;
+                    InterlockedOr(markedBlockMasks[blockLinearIndex], activeMask, previousMask);
+                    if (previousMask == 0u)
+                    {
+                        uint blockListIndex = 0u;
+                        InterlockedAdd(markedBlockCountBuffer[0], 1u, blockListIndex);
+                        if (blockListIndex < kVsmMaxMarkedBlockCount)
+                        {
+                            markedBlockList[blockListIndex] = blockLinearIndex;
+                        }
                     }
                 }
             }
@@ -1457,8 +1418,17 @@ void VsmInvalidateBoundsCSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
     if (VSM_INVALIDATE_ALL_ACTIVE_CLIPMAPS != 0u)
     {
         const uint pagesPerClip = VSM_INVALIDATE_PAGE_TABLE_RESOLUTION * VSM_INVALIDATE_PAGE_TABLE_RESOLUTION;
-        const uint clipmapIndex = inputIndex / pagesPerClip;
-        if (clipmapIndex >= clipmapCount || !VsmClipmapIsValid(clipmapInfos[clipmapIndex]))
+        const uint slice = inputIndex / pagesPerClip;
+        // A local light face has pages in each of its slices, and its info in the first one's row.
+        const bool isLocalFace = slice >= kVsmFirstLocalSlice;
+        const uint localFace = isLocalFace ? (slice - kVsmFirstLocalSlice) / kVsmLocalSlicesPerFace : 0u;
+        if (isLocalFace ? localFace >= min(VSM_INVALIDATE_LOCAL_FACE_COUNT, kVsmMaxLocalFaceCount) : slice >= clipmapCount)
+        {
+            return;
+        }
+        const uint clipmapIndex = isLocalFace ? kVsmFirstLocalSlice + localFace * kVsmLocalSlicesPerFace : slice;
+        const VsmClipmapInfo clipmapInfo = clipmapInfos[clipmapIndex];
+        if (!VsmClipmapIsValid(clipmapInfo) || (isLocalFace && !VsmClipmapIsLocal(clipmapInfo)))
         {
             return;
         }
@@ -1466,13 +1436,12 @@ void VsmInvalidateBoundsCSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
         const uint2 pageCoords = uint2(
             localPageIndex % VSM_INVALIDATE_PAGE_TABLE_RESOLUTION,
             localPageIndex / VSM_INVALIDATE_PAGE_TABLE_RESOLUTION);
-        const VsmClipmapInfo clipmapInfo = clipmapInfos[clipmapIndex];
         VsmInvalidateVirtualShadowWrappedPage(
             pageCoords,
-            clipmapInfo.pageTableLayer,
+            isLocalFace ? slice : clipmapInfo.pageTableLayer,
             kVsmMaxPageTableResolution,
             vsmFrame.frameIndex,
-            VsmDirectionalShadowPageViewRow(shadowCameras[clipmapIndex]),
+            0.0f.xxxx,
             pageTable,
             dirtyFlags,
             pageMetadata,
@@ -1513,19 +1482,14 @@ void VsmBuildPageListsCSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
     RWStructuredBuffer<uint> freePhysicalPages = ResourceDescriptorHeap[VSM_BUILD_PAGE_LISTS_FREE_PAGES_DESCRIPTOR_INDEX];
     RWStructuredBuffer<uint> reusablePhysicalPages = ResourceDescriptorHeap[VSM_BUILD_PAGE_LISTS_REUSABLE_PAGES_DESCRIPTOR_INDEX];
     RWStructuredBuffer<uint4> pageListHeader = ResourceDescriptorHeap[VSM_BUILD_PAGE_LISTS_HEADER_DESCRIPTOR_INDEX];
-    StructuredBuffer<uint> allocationCount =
-        ResourceDescriptorHeap[VSM_BUILD_PAGE_LISTS_ALLOCATION_COUNT_DESCRIPTOR_INDEX];
 
     if (dispatchThreadId.x == 0u)
     {
         pageListHeader[0] = uint4(0u, 0u, 0u, 0u);
     }
-    GroupMemoryBarrierWithGroupSync();
-    if (allocationCount[0] == 0u)
-    {
-        return;
-    }
+    DeviceMemoryBarrierWithGroupSync();
 
+    // Without a request too: the next frame's automatic bias reads how many pages were left (VsmAllocationPercentage).
     for (uint physicalPageIndex = dispatchThreadId.x;
         physicalPageIndex < VSM_BUILD_PAGE_LISTS_PHYSICAL_PAGE_COUNT;
         physicalPageIndex += 64u)

@@ -70,7 +70,7 @@ ViewCamera AsViewCamera(const org::modules::scene::Camera& camera)
 
 VsmResolutionConfig GetVirtualShadowResolutionConfig(const org::vsm::Services& services)
 {
-    return org::vsm::ResolveResolutionConfig(org::vsm::ReadResolutionSettings(services));
+    return org::vsm::ReadResolutionConfig(services);
 }
 
 uint32_t WrapPageOffset(int64_t pageCoord, uint32_t pageTableResolution)
@@ -557,6 +557,9 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
         if (!localFaceSeen[face]) history.localFaces[face].valid = false;
     }
     m_state->Counters().activeLocalFaceCount.store(activeLocalFaceCount, std::memory_order_relaxed);
+    const uint32_t activeSliceCount = VsmActiveSliceCount(activeLocalFaceCount);
+    m_sliceCount = std::max(activeSliceCount, history.sliceCount);
+    history.sliceCount = activeSliceCount;
 
     frameInfo.frameIndex = frame ? frame->frameIndex : 0u;
     frameInfo.directionalClipmapCount = activeClipmapCount;
@@ -611,7 +614,7 @@ VirtualShadowMapSetupFrame VirtualShadowMapSetupPass::Prepare(
     const auto config = GetVirtualShadowResolutionConfig(m_services);
     VirtualShadowMapSetupFrame frame{};
     frame.pageTableResolution = config.pageTableResolution;
-    frame.sliceCount = VsmActiveSliceCount(m_state->Counters().activeLocalFaceCount.load(std::memory_order_relaxed));
+    frame.sliceCount = m_sliceCount;
     frame.packedConfig0 =
         ((config.pageTableResolution & VSM_SETUP_PAGE_TABLE_RESOLUTION_MASK) << VSM_SETUP_PAGE_TABLE_RESOLUTION_SHIFT) |
         ((frame.sliceCount & VSM_SETUP_CLIPMAP_COUNT_MASK) << VSM_SETUP_CLIPMAP_COUNT_SHIFT) |
