@@ -1230,10 +1230,7 @@ float2 VsmClipmapDistanceRange(
     float directionalLodBias,
     uint activeClipmapCount)
 {
-    const float pageCount = (float)kVsmFixedVirtualPageCountPerAxis;
-    const float scaleRatio = pageCount > 0.0f ? max((pageCount - 2.0f) / pageCount, 0.0f) : 1.0f;
-    const float clip0FrustumScale = 0.5f * max(clip0TexelWorldSize, kVsmMinTexelWorldSize) * (float)kVsmFixedVirtualResolution;
-    const float baseScale = max(clip0FrustumScale * scaleRatio, kVsmMinTexelWorldSize);
+    const float baseScale = VsmClipmapBaseDistance(clip0TexelWorldSize);
     const float farLevel = (float)clipmapIndex - directionalLodBias;
     // Every distance up to baseScale has the same level, the bias.
     return float2(

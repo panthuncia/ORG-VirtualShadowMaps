@@ -901,6 +901,16 @@ uint2 VsmPhysicalAtlasPixel(uint physicalPageIndex, uint2 virtualTexelCoords, Te
 // units has clip 0 texels under 1e-6, and a larger size here picks clips that do not reach the receiver.
 static const float kVsmMinTexelWorldSize = 1.0e-12f;
 
+// How far from the camera clip 0 holds a receiver in every direction: its half extent less a page, since clips scroll in whole pages.
+// Clip i holds one up to 2^i times that, and is read up to 2^(i - bias) times it (VsmClipReadReach in ORGVirtualShadowMaps/VsmLayout.h
+// is the C++ side).
+float VsmClipmapBaseDistance(float clip0TexelWorldSize)
+{
+    const float pageCount = (float)kVsmFixedVirtualPageCountPerAxis;
+    const float clip0HalfExtent = 0.5f * max(clip0TexelWorldSize, kVsmMinTexelWorldSize) * (float)kVsmFixedVirtualResolution;
+    return max(clip0HalfExtent * ((pageCount - 2.0f) / pageCount), kVsmMinTexelWorldSize);
+}
+
 float VsmContinuousClipmapLevel(
     float3 positionWS,
     float3 cameraPositionWS,
@@ -913,10 +923,7 @@ float VsmContinuousClipmapLevel(
         return 0.0f;
     }
 
-    const float pageCount = (float)kVsmFixedVirtualPageCountPerAxis;
-    const float scaleRatio = pageCount > 0.0f ? max((pageCount - 2.0f) / pageCount, 0.0f) : 1.0f;
-    const float clip0FrustumScale = 0.5f * max(clip0TexelWorldSize, kVsmMinTexelWorldSize) * (float)kVsmFixedVirtualResolution;
-    const float baseScale = max(clip0FrustumScale * scaleRatio, kVsmMinTexelWorldSize);
+    const float baseScale = VsmClipmapBaseDistance(clip0TexelWorldSize);
     const float distanceFromCamera = length(positionWS - cameraPositionWS);
     // The configured bias is baked into clip0TexelWorldSize. Keeping the same
     // full (fractional) term here cancels that physical scale for clip ownership

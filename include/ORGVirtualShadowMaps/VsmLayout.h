@@ -745,7 +745,8 @@ inline uint32_t ConfiguredMaxPhysicalPageCapacity(const ResolutionSettings& sett
 }
 
 // The resolution configuration the settings give: the fixed virtual resolution, the physical page budget within what the
-// backing resolution holds, and the sun's bias (the manual one, plus the budget-driven one when automatic bias is on).
+// backing resolution holds, and the sun's bias (the manual one, plus the budget-driven one when automatic bias is on). The bias
+// scales the clips, and receivers choose theirs by distance whatever it is: below 0 the clips would end short of their receivers.
 inline VsmResolutionConfig ResolveResolutionConfig(const ResolutionSettings& settings)
 {
     float directionalLodBias = settings.lodBias;
@@ -755,8 +756,17 @@ inline VsmResolutionConfig ResolveResolutionConfig(const ResolutionSettings& set
     return VsmBuildResolutionConfig(
         VsmFixedVirtualResolution,
         settings.maxPhysicalPages,
-        directionalLodBias,
+        (std::max)(directionalLodBias, 0.0f),
         ConfiguredBackingResolution(settings));
+}
+
+// How far from the camera a clip of the sun is read, per unit of its half extent, with the clips scaled by this bias: the distance at
+// which VsmSelectClipmapIndex (vsmClipmap.hlsli) goes on to the next clip. Page pressure raises the bias on the GPU and brings it
+// nearer still.
+inline float VsmClipReadReach(float directionalLodBias)
+{
+    constexpr float kPages = static_cast<float>(VsmFixedVirtualPageCountPerAxis);
+    return (kPages - 2.0f) / kPages * std::exp2(-directionalLodBias);
 }
 
 

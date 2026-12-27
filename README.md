@@ -39,6 +39,9 @@ one `ShadowDirectionHold` per light and makes it new for another light and when 
 
 - Build the light's clipmap cameras, and any culling or invalidation of your own for them, from the held direction. The module
   takes it from the cameras for marking, page rendering and the receiver (`VsmFrameInfo::directionalLightDirection`).
+- Scale the whole clip ladder by `2^bias`, the bias being `ReadResolutionConfig(services).directionalLodBias`
+  (never below 0; 3.2 with the default settings). Receivers read a clip only up to its half extent times `VsmClipReadReach(bias)`, about a
+  ninth of it at the default. The setup pass uses the same function to find the clips that animate within `Frame::deformationShadowRadius`.
 - Shade (N.L, the BRDF, the sky) and trace rays with the true direction.
 - The step is the setting `clodDirectionalVirtualShadowLightStepDegrees`: 0.25 degrees by default, 0 to follow the light
   exactly, at most 10. BasicRenderer's `LightManager` is an example.

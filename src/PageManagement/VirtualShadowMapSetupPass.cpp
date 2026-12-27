@@ -336,6 +336,8 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
 			const uint32_t clampedOverride = dynamicClipmapOverride < 0
 				? 0u
 				: (std::min)(static_cast<uint32_t>(dynamicClipmapOverride), clipmapCount);
+			// Receivers leave a clip well inside its edge: the last dynamic clip is the one read at the radius.
+			const float clipReadReach = VsmClipReadReach(virtualShadowConfig.directionalLodBias);
 			bool autoBoundaryFound = skinnedShadowRadius <= 0.0f;
 			uint32_t effectiveDynamicClipmapCount = dynamicClipmapOverride >= 0 ? clampedOverride : 0u;
 			uint32_t reclassifiedClipmapCount = 0u;
@@ -357,7 +359,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
 					: !autoBoundaryFound;
 				if (dynamicClipmapOverride < 0 && dynamicSkinnedClipmap) {
 					effectiveDynamicClipmapCount = clipmapIndex + 1u;
-					if (0.5f * (std::max)(orthoWidth, orthoHeight) >= skinnedShadowRadius) {
+					if (0.5f * (std::max)(orthoWidth, orthoHeight) * clipReadReach >= skinnedShadowRadius) {
 						autoBoundaryFound = true;
 					}
 				}

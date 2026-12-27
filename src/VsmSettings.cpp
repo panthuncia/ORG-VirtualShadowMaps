@@ -67,7 +67,7 @@ std::vector<org::modules::SettingDesc> MakeSettingDescs()
         Flag(VsmDisableVirtualShadowPageCachingSettingName, false, "Re-renders every virtual shadow page each frame."),
         Count(VsmDirectionalMaxBackingResolutionSettingName, VsmDefaultBackingResolution, "Directional VSM backing resolution."),
         Count(VsmDirectionalMaxPhysicalPagesSettingName, 4096u, "Directional VSM physical pages."),
-        Real(VsmDirectionalLodBiasSettingName, VsmDefaultDirectionalLodBias, "Directional VSM texel density bias, in mips."),
+        Real(VsmDirectionalLodBiasSettingName, VsmDefaultDirectionalLodBias, "Directional VSM texel density bias, in mips. With the automatic bias it adds up to at least 0."),
         Flag(VsmDirectionalAutoLodBiasSettingName, true, "Automatic directional VSM LOD bias from the page budget."),
         Real(VsmDirectionalAutoLodBiasScaleSettingName, 1.0f, "Scale of the automatic bias."),
         Count(VsmDirectionalPageRenderBudgetSettingName, 500u, "New and invalidated pages rendered per frame; 0 is unlimited."),
