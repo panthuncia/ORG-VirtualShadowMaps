@@ -1003,6 +1003,76 @@ void VsmResetFallbackCandidateCountCSMain()
     candidateCountBuffer[0] = 0u;
 }
 
+// Takes what the last frame's transparent receivers left in a tile (Vsm::ReceiverRequests) as a mark tile of its own, beside the one of
+// the opaque depth: one tile over both would lose the depth bins' precision between them. Requests of an older frame or another grid
+// have no camera to be read through and are dropped.
+void VsmTakeRequestedMarkTile(uint2 tileCoord)
+{
+    ConstantBuffer<VsmFrameInfo> vsmFrame = VsmFrameBuffer();
+    RWStructuredBuffer<uint> requests =
+        ResourceDescriptorHeap[VSM_BUILD_MARK_TILES_RECEIVER_REQUESTS_DESCRIPTOR_INDEX];
+    const uint requestTileIndex = VsmReceiverRequestTileIndex(tileCoord, VSM_BUILD_MARK_TILES_SCREEN_WIDTH);
+    if (requestTileIndex >= kVsmReceiverRequestMaxTileCount)
+    {
+        return;
+    }
+    const uint tileWord = kVsmReceiverRequestHeaderWords + requestTileIndex * kVsmReceiverRequestTileWords;
+    const uint maxDepthBits = requests[tileWord + 1u];
+    if (maxDepthBits == 0u)
+    {
+        return;
+    }
+    const uint minDepthBits = kVsmFarthestDepthBits - requests[tileWord];
+    const uint requestBins = requests[tileWord + 2u];
+    requests[tileWord] = 0u;
+    requests[tileWord + 1u] = 0u;
+    requests[tileWord + 2u] = 0u;
+
+    const uint4 header = uint4(requests[0], requests[1], requests[2], requests[3]);
+    if (any(header != VsmReceiverRequestHeader(
+            vsmFrame.frameIndex - 1u,
+            VSM_BUILD_MARK_TILES_SCREEN_WIDTH,
+            VSM_BUILD_MARK_TILES_SCREEN_HEIGHT,
+            vsmFrame.primaryZNear)))
+    {
+        return;
+    }
+
+    // The bins of [min, max] (VsmMarkDepthBin) that touch a requested one.
+    const float firstPosition = VsmReceiverRequestBinPosition(asfloat(minDepthBits), vsmFrame.primaryZNear);
+    const float octaves = log2(asfloat(maxDepthBits) / asfloat(minDepthBits));
+    uint depthBins = 0u;
+    [loop]
+    for (uint bin = 0u; bin < kVsmMarkDepthBinCount; ++bin)
+    {
+        // The slack covers rounding at the edges.
+        const float2 edges = firstPosition +
+            2.0f * octaves * float2(bin, bin + 1u) / (float)kVsmMarkDepthBinCount + float2(-1.0e-3f, 1.0e-3f);
+        const uint2 touched = (uint2)clamp(edges, 0.0f, 31.0f);
+        if ((requestBins & (0xFFFFFFFFu << touched.x) & (0xFFFFFFFFu >> (31u - touched.y))) != 0u)
+        {
+            depthBins |= 1u << bin;
+        }
+    }
+
+    RWStructuredBuffer<VsmMarkTileWorkItem> tileWorkBuffer =
+        ResourceDescriptorHeap[VSM_BUILD_MARK_TILES_TILE_WORK_DESCRIPTOR_INDEX];
+    RWStructuredBuffer<uint> tileCountBuffer =
+        ResourceDescriptorHeap[VSM_BUILD_MARK_TILES_TILE_COUNT_DESCRIPTOR_INDEX];
+    uint tileIndex = 0u;
+    InterlockedAdd(tileCountBuffer[0], 1u, tileIndex);
+    if (tileIndex < VSM_BUILD_MARK_TILES_MAX_TILE_COUNT)
+    {
+        VsmMarkTileWorkItem tileWorkItem;
+        tileWorkItem.tileCoordX = tileCoord.x;
+        tileWorkItem.tileCoordY = tileCoord.y;
+        tileWorkItem.minDepthBits = minDepthBits;
+        tileWorkItem.maxDepthBits = maxDepthBits;
+        tileWorkItem.depthBins = depthBins;
+        tileWorkBuffer[tileIndex] = tileWorkItem;
+    }
+}
+
 [shader("compute")]
 [numthreads(kVsmMarkTileSize, kVsmMarkTileSize, 1)]
 void VsmBuildMarkTilesCSMain(
@@ -1040,6 +1110,11 @@ void VsmBuildMarkTilesCSMain(
             asfloat(depthBits), asfloat(gVsmMarkTileMinDepthBits), asfloat(gVsmMarkTileMaxDepthBits)));
     }
     GroupMemoryBarrierWithGroupSync();
+
+    if (groupIndex == 0u)
+    {
+        VsmTakeRequestedMarkTile(groupId.xy);
+    }
 
     if (groupIndex == 0u && gVsmMarkTileHasGeometry != 0u)
     {

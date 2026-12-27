@@ -383,6 +383,14 @@ void Build::MakeResources()
     Publish(org::vsm::DiagnosticBuffer::Stats, r.stats);
     r.receiverHistory = atlas ? atlas->receiverHistory : nullptr;
 
+    // One frame's receivers write it and the next frame's marking reads it.
+    r.receiverRequests = atlas ? atlasBuffer(atlas->receiverRequests) : nullptr;
+    if (!r.receiverRequests) {
+        r.receiverRequests = org::vsm::MakeStructuredBuffer(VsmReceiverRequestWordCount, sizeof(uint32_t), true, false, false, false);
+        r.receiverRequests->SetName(ResourceName("Receiver Requests Buffer"));
+    }
+    Publish(org::vsm::DiagnosticBuffer::None, r.receiverRequests);
+
     // Usage hints for the memory introspection.
     const auto tag = [](const auto& resource) {
         if (resource) org::memory::SetResourceUsageHint(*resource, "Cluster LOD virtual shadow maps");
@@ -397,7 +405,7 @@ void Build::MakeResources()
              r.markTileIndirectArgs, r.markedBlocksMask, r.markedBlocksList, r.markedBlocksCount, r.receiverSubpageMask,
              r.activeBlockMetadata, r.dynamicActiveBlockMetadata, r.freePhysicalPages, r.reusablePhysicalPages,
              r.pageListHeader, r.dirtyPageFlags, r.clipmapInfo, r.frame,
-             r.sliceCameras, r.viewSlices, r.stats }) {
+             r.sliceCameras, r.viewSlices, r.stats, r.receiverRequests }) {
         tag(buffer);
     }
     for (const auto& buffer : r.upgradeUploadBuffers) tag(buffer);
@@ -498,7 +506,7 @@ void Extension::AppendPrelude(std::vector<org::ExternalPassDesc>& outPasses)
     const std::string shadowBuildMarkTilesPassName = PassName("BuildMarkTilesPass");
     auto shadowBuildMarkTilesPassDesc = org::ExternalPassDesc::Compute(
         shadowBuildMarkTilesPassName,
-        std::make_shared<VirtualShadowMapBuildMarkTilesPass>(services, r.markTileWork, r.markTileCount));
+        std::make_shared<VirtualShadowMapBuildMarkTilesPass>(services, r.markTileWork, r.markTileCount, r.receiverRequests));
     shadowBuildMarkTilesPassDesc.At(org::ExternalInsertPoint::After(shadowInvalidatePagesPassName));
     outPasses.push_back(std::move(shadowBuildMarkTilesPassDesc));
 
@@ -773,6 +781,7 @@ std::shared_ptr<org::Resource> Extension::ProvideResource(org::ResourceIdentifie
     if (key == org::vsm::res::ViewSlices) return r.viewSlices;
     if (key == org::vsm::res::PhysicalPageInfo) return r.pageMetadata;
     if (key == org::vsm::res::Stats) return r.stats;
+    if (key == org::vsm::res::ReceiverRequests) return r.receiverRequests;
     if (key == org::vsm::res::ReceiverHistory) return r.receiverHistory;
     return nullptr;
 }
@@ -789,6 +798,7 @@ std::vector<org::ResourceIdentifier> Extension::GetSupportedKeys()
         org::vsm::res::ViewSlices,
         org::vsm::res::PhysicalPageInfo,
         org::vsm::res::Stats,
+        org::vsm::res::ReceiverRequests,
     };
     if (r.receiverHistory) keys.push_back(org::vsm::res::ReceiverHistory);
     return keys;

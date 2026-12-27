@@ -39,6 +39,9 @@ namespace org::vsm::res {
 	inline constexpr std::string_view Stats = "Vsm::Stats";
 	// With receiver telemetry: each receiver pixel's outcome, two slices ping-ponged by frame (RGBA32_UINT, render size).
 	inline constexpr std::string_view ReceiverHistory = "Vsm::ReceiverHistory";
+	// The depths, by mark tile, of receivers that are not in the primary linear depth (transparent surfaces): written while they
+	// shade (vsmReceiverRequests.hlsli), marked by the next frame (uint, VsmReceiverRequestWordCount of them).
+	inline constexpr std::string_view ReceiverRequests = "Vsm::ReceiverRequests";
 	// The frame as the VSM sees it (VsmFrameInfo, a constant buffer): frame index, configuration, the primary camera.
 	inline constexpr std::string_view Frame = "Vsm::Frame";
 	// The camera of each page table slice (VsmSliceCamera).

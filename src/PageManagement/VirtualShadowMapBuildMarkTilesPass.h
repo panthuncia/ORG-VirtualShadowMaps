@@ -17,6 +17,7 @@ struct VirtualShadowMapBuildMarkTilesBindings {
     org::modules::ModulePipeline pipeline;
     org::DeclaredViewToken tileWork;
     org::DeclaredViewToken tileCount;
+    org::DeclaredViewToken receiverRequests;
 };
 struct VirtualShadowMapBuildMarkTilesFrame {
     uint32_t screenWidth = 0;
@@ -29,7 +30,8 @@ public:
     VirtualShadowMapBuildMarkTilesPass(
         org::vsm::Services services,
         std::shared_ptr<org::Buffer> tileWorkBuffer,
-        std::shared_ptr<org::Buffer> tileCountBuffer);
+        std::shared_ptr<org::Buffer> tileCountBuffer,
+        std::shared_ptr<org::Buffer> receiverRequestsBuffer);
 
     VirtualShadowMapBuildMarkTilesBindings Declare(org::PassBuilder& builder);
     void Initialize();
@@ -44,6 +46,7 @@ private:
     org::vsm::Services m_services;
     std::shared_ptr<org::Buffer> m_tileWorkBuffer;
     std::shared_ptr<org::Buffer> m_tileCountBuffer;
+    std::shared_ptr<org::Buffer> m_receiverRequestsBuffer;
 };
 
 } // namespace org::vsm

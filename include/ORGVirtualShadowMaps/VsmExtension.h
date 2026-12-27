@@ -64,6 +64,7 @@ struct FrameResources {
     std::shared_ptr<org::Buffer> sliceCameras;
     std::shared_ptr<org::Buffer> viewSlices;
     std::shared_ptr<org::Buffer> stats;
+    std::shared_ptr<org::Buffer> receiverRequests; // org::vsm::res::ReceiverRequests
     // org::vsm::res::ReceiverHistory, the atlas's (DirectionalAtlas::receiverHistory): null without receiver telemetry.
     std::shared_ptr<org::Resource> receiverHistory;
     // Nonzero when a writer could not draw everything this frame (a dropped record or an overflowed queue): then pages that

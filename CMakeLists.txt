@@ -139,6 +139,7 @@ set(VSM_SHADER_FILES
     "${VSM_SHADER_SOURCE_DIR}/vsmPageManagement.hlsl"
     "${VSM_SHADER_SOURCE_DIR}/vsmPageManagement.hlsli"
     "${VSM_SHADER_SOURCE_DIR}/vsmReceiver.hlsli"
+    "${VSM_SHADER_SOURCE_DIR}/vsmReceiverRequests.hlsli"
     "${VSM_SHADER_SOURCE_DIR}/vsmWave.hlsli"
     "${VSM_SHADER_SOURCE_DIR}/vsmWriter.hlsli")
 set(VSM_SHADER_ROOT_CONSTANT_HEADERS

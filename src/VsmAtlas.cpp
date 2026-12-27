@@ -114,6 +114,7 @@ void EnsureDirectionalAtlas(DirectionalAtlas& atlas, const Services& services, c
     makeBuffer(atlas.shadowCameras, VsmMaxSliceCount, sizeof(VsmSliceCamera),
         "Slice Camera Buffer");
     makeBuffer(atlas.stats, 1, sizeof(VsmStats), "Stats Buffer");
+    makeBuffer(atlas.receiverRequests, VsmReceiverRequestWordCount, sizeof(uint32_t), "Receiver Requests Buffer");
     const uint32_t slotCount = UpgradeUploadSlotCount(services);
     if (atlas.upgradeUploadSlots.size() != slotCount) {
         atlas.upgradeUploadSlots.clear();

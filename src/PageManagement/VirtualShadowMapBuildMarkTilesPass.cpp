@@ -15,20 +15,24 @@ namespace org::vsm {
 VirtualShadowMapBuildMarkTilesPass::VirtualShadowMapBuildMarkTilesPass(
     org::vsm::Services services,
     std::shared_ptr<org::Buffer> tileWorkBuffer,
-    std::shared_ptr<org::Buffer> tileCountBuffer)
+    std::shared_ptr<org::Buffer> tileCountBuffer,
+    std::shared_ptr<org::Buffer> receiverRequestsBuffer)
     : m_services(services)
     , m_tileWorkBuffer(std::move(tileWorkBuffer))
     , m_tileCountBuffer(std::move(tileCountBuffer))
+    , m_receiverRequestsBuffer(std::move(receiverRequestsBuffer))
 {
 }
 
 VirtualShadowMapBuildMarkTilesBindings VirtualShadowMapBuildMarkTilesPass::Declare(org::PassBuilder& builder)
 {
     builder.PreferQueue(org::QueueKind::Compute).AutomaticQueueAssignment();
+    builder.ConstantBuffer(org::vsm::res::Frame);
     builder.ShaderResource(Subresources(org::vsm::in::view::PrimaryLinearDepth, org::Mip{ 0, 1 }));
     return {m_services.Pipelines().DeclarePipeline(org::modules::ComputePipeline(L"VsmShaders/vsmPageManagement.hlsl",
                 L"VsmBuildMarkTilesCSMain", "CLod.VirtualShadow.BuildMarkTiles.PSO")),
-        builder.UnorderedAccess(m_tileWorkBuffer), builder.UnorderedAccess(m_tileCountBuffer)};
+        builder.UnorderedAccess(m_tileWorkBuffer), builder.UnorderedAccess(m_tileCountBuffer),
+        builder.UnorderedAccess(m_receiverRequestsBuffer)};
 }
 
 void VirtualShadowMapBuildMarkTilesPass::Initialize() {}
@@ -57,6 +61,7 @@ void VirtualShadowMapBuildMarkTilesPass::Record(const VirtualShadowMapBuildMarkT
     constants[VSM_BUILD_MARK_TILES_SCREEN_WIDTH] = frame.screenWidth;
     constants[VSM_BUILD_MARK_TILES_SCREEN_HEIGHT] = frame.screenHeight;
     constants[VSM_BUILD_MARK_TILES_MAX_TILE_COUNT] = VsmMaxMarkTileCount;
+    constants[VSM_BUILD_MARK_TILES_RECEIVER_REQUESTS_DESCRIPTOR_INDEX] = recording.Index(bindings.receiverRequests);
     org::modules::record::DispatchCompute(recording, bindings.pipeline, constants,
         (frame.screenWidth + VsmMarkTileSize - 1u) / VsmMarkTileSize,
         (frame.screenHeight + VsmMarkTileSize - 1u) / VsmMarkTileSize);

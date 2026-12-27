@@ -444,6 +444,13 @@ struct VsmMarkTileWorkItem
 
 static_assert(sizeof(VsmMarkTileWorkItem) == 20u, "VsmMarkTileWorkItem size must match HLSL");
 
+// org::vsm::res::ReceiverRequests, in uint32_t words: a header, then the tiles (vsmClipmap.hlsli, kVsmReceiverRequest*).
+inline constexpr uint32_t VsmReceiverRequestHeaderWords = 4u;
+inline constexpr uint32_t VsmReceiverRequestTileWords = 3u;
+inline constexpr uint32_t VsmReceiverRequestWordCount =
+    VsmReceiverRequestHeaderWords + VsmReceiverRequestTileWords * VsmMaxMarkTileCount;
+static_assert(VsmMaxMarkTileCount == 512u * 512u, "kVsmReceiverRequestMaxTileCount must match");
+
 struct VsmBlockMeta
 {
     uint32_t packedVirtualBlockOrigin = 0u;

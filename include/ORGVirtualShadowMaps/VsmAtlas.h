@@ -27,6 +27,8 @@ struct DirectionalAtlas {
     std::shared_ptr<org::Resource> shadowCameras;
     std::shared_ptr<org::Resource> pageMetadata;
     std::shared_ptr<org::Resource> stats;
+    // org::vsm::res::ReceiverRequests: what this frame's transparent receivers write for the next frame's page marking. Not aliased.
+    std::shared_ptr<org::Resource> receiverRequests;
     // With receiver telemetry (AtlasReceiverOptions::telemetry): org::vsm::res::ReceiverHistory, each receiver pixel's outcome at the render
     // size, two slices ping-ponged by frame. Made again (a new object) for another render size; null with the telemetry off.
     std::shared_ptr<org::Resource> receiverHistory;
@@ -50,7 +52,7 @@ struct DirectionalAtlas {
     void InvalidateGpuState() {
         contract.reset(); clipmapInfo.reset(); frame.reset(); shadowCameras.reset();
         pageMetadata.reset(); stats.reset(); pageTable.reset(); physicalPages.reset();
-        staticPhysicalPages.reset(); setupHistory.reset(); upgradeUploadSlots.clear(); receiverHistory.reset();
+        staticPhysicalPages.reset(); setupHistory.reset(); upgradeUploadSlots.clear(); receiverHistory.reset(); receiverRequests.reset();
         backingResolution = 0; physicalPageCount = 0; receiverHistoryWidth = 0; receiverHistoryHeight = 0;
         ++generation;
     }

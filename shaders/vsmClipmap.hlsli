@@ -203,6 +203,34 @@ struct VsmMarkTileWorkItem
     uint depthBins; // the bins of [min, max] that hold a pixel (VsmMarkDepthBin)
 };
 
+// Vsm::ReceiverRequests: mark tiles of the receivers the primary linear depth does not hold (transparent surfaces), which write them
+// while they shade (vsmReceiverRequests.hlsli). The next frame's marking takes them with that depth, through the same camera
+// (VsmMarkDepthCamera), and empties them. They hold depths, not pages: which clip, mip and page a receiver needs is decided when the
+// tile is marked, so a clip that scrolled, a sun that turned or a face in another slice since then cannot make it another page.
+// Words: the header, which says what frame and grid the tiles are of, then the tiles of the render size's grid, row by row. A tile no
+// receiver wrote is zero.
+static const uint kVsmReceiverRequestHeaderWords = 4u; // VsmReceiverRequestHeader
+static const uint kVsmReceiverRequestTileWords = 3u;   // kVsmFarthestDepthBits less the nearest depth's bits, the farthest's bits, the bins
+static const uint kVsmReceiverRequestMaxTileCount = 512u * 512u; // VsmMaxMarkTileCount
+static const uint kVsmFarthestDepthBits = 0x7F7FFFFFu;
+
+uint4 VsmReceiverRequestHeader(uint frameIndex, uint renderWidth, uint renderHeight, float zNear)
+{
+    return uint4(frameIndex, renderWidth, renderHeight, asuint(zNear));
+}
+
+uint VsmReceiverRequestTileIndex(uint2 tileCoord, uint renderWidth)
+{
+    return tileCoord.y * ((renderWidth + kVsmMarkTileSize - 1u) / kVsmMarkTileSize) + tileCoord.x;
+}
+
+// Receivers cannot know their tile's range while they write, so a request's bins are fixed: 32 of half an octave from the near plane,
+// the last one open.
+float VsmReceiverRequestBinPosition(float depth, float zNear)
+{
+    return clamp(2.0f * log2(depth / max(zNear, 1.0e-6f)), 0.0f, 31.0f);
+}
+
 bool VsmSliceCameraIsOrtho(VsmSliceCamera cameraInfo)
 {
     return cameraInfo.isOrtho != 0u;
