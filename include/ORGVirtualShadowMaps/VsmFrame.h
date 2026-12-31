@@ -52,6 +52,9 @@ struct Frame {
     // The world-space distance from the camera within which deformed (skinned, wind-animated) casters animate in shadows, as
     // the host has it: not clamped. The clipmap levels receivers read within it take the dynamic layer.
     float deformationShadowRadius = 0.0f;
+    // Nothing deforms the casters that only the scene's wind moves: they stand where their stored positions are. Their writers may
+    // cache them like rigid casters; a change of this redraws the slices with a dynamic layer.
+    bool deformationAtRest = false;
     // How many clipmap levels the directional light's map has this frame (the host's cascade count). Page marking and
     // resolve walk this many; more than VsmMaxSupportedClipmapCount is clamped.
     uint32_t directionalClipmapCount = 0;

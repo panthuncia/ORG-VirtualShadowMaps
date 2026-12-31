@@ -9,6 +9,8 @@ static const uint kVsmClipmapDynamicSkinnedFlag = 0x4u;
 static const uint kVsmClipmapLocalFlag = 0x8u;
 // The local face is one of a cube's six (a point light, or a spot too wide for one face): +X, -X, +Y, -Y, +Z, -Z.
 static const uint kVsmClipmapCubeFlag = 0x10u;
+// Frame::deformationAtRest: a writer may draw the casters it speaks of into static pages, though the slice takes a dynamic layer.
+static const uint kVsmClipmapDeformationAtRestFlag = 0x20u;
 static const uint kVsmAllocatedMask = 0x80000000u;
 static const uint kVsmDirtyMask = 0x40000000u;
 static const uint kVsmContentValidMask = 0x20000000u;
@@ -497,6 +499,11 @@ uint2 VsmVirtualPageCoordsFromUv(float2 shadowUv, VsmClipmapInfo clipmapInfo)
 bool VsmClipmapUsesDynamicSkinnedCasters(VsmClipmapInfo clipmapInfo)
 {
     return (clipmapInfo.flags & kVsmClipmapDynamicSkinnedFlag) != 0u;
+}
+
+bool VsmClipmapDeformationIsAtRest(VsmClipmapInfo clipmapInfo)
+{
+    return (clipmapInfo.flags & kVsmClipmapDeformationAtRestFlag) != 0u;
 }
 
 bool VsmClipmapIsLocal(VsmClipmapInfo clipmapInfo)

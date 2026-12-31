@@ -104,6 +104,7 @@ inline constexpr uint32_t VsmClipmapInvalidateFlag = 0x2u;
 inline constexpr uint32_t VsmClipmapDynamicSkinnedFlag = 0x4u;
 inline constexpr uint32_t VsmClipmapLocalFlag = 0x8u;
 inline constexpr uint32_t VsmClipmapCubeFlag = 0x10u;
+inline constexpr uint32_t VsmClipmapDeformationAtRestFlag = 0x20u;
 inline constexpr uint32_t VsmPageAllocatedMask = 0x80000000u;
 inline constexpr uint32_t VsmPageDirtyMask = 0x40000000u;
 inline constexpr uint32_t VsmPageContentValidMask = 0x20000000u;

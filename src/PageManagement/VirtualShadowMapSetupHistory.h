@@ -27,6 +27,7 @@ struct SetupHistory {
         bool valid = false;
         uint32_t lightIndex = 0;
         bool dynamicSkinned = false;
+        bool deformationAtRest = false;
         DirectX::XMFLOAT4X4 viewProjection{};
         // Frames since the face's light last moved; UINT32_MAX for one that has not moved since it got the face.
         uint32_t framesSinceMoved = UINT32_MAX;

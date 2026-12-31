@@ -339,6 +339,9 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
 			// Receivers leave a clip well inside its edge: the last dynamic clip is the one read at the radius.
 			const float clipReadReach = VsmClipReadReach(virtualShadowConfig.directionalLodBias);
 			bool autoBoundaryFound = skinnedShadowRadius <= 0.0f;
+			constexpr uint32_t kDynamicLayerFlags = VsmClipmapDynamicSkinnedFlag | VsmClipmapDeformationAtRestFlag;
+			const uint32_t dynamicLayerFlags = VsmClipmapDynamicSkinnedFlag |
+				(frame->deformationAtRest ? VsmClipmapDeformationAtRestFlag : 0u);
 			uint32_t effectiveDynamicClipmapCount = dynamicClipmapOverride >= 0 ? clampedOverride : 0u;
 			uint32_t reclassifiedClipmapCount = 0u;
 
@@ -380,10 +383,10 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
                 clipmapInfo.pageTableLayer = clipmapIndex;
                 clipmapInfo.clipLevel = clipmapIndex;
 				const uint32_t previousDynamicFlag = history.clipmapInfosValid
-					? history.clipmapInfos[clipmapIndex].flags & VsmClipmapDynamicSkinnedFlag
+					? history.clipmapInfos[clipmapIndex].flags & kDynamicLayerFlags
 					: 0u;
 				const uint32_t currentDynamicFlag = dynamicSkinnedClipmap
-					? VsmClipmapDynamicSkinnedFlag
+					? dynamicLayerFlags
 					: 0u;
 				clipmapInfo.flags = VsmClipmapValidFlag | currentDynamicFlag;
 				if (history.clipmapInfosValid && previousDynamicFlag != currentDynamicFlag) {
@@ -515,13 +518,13 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
                 const bool sameLight = previous.valid && previous.lightIndex == local.lightIndex;
                 const bool viewChanged = std::memcmp(&previous.viewProjection, &viewProjection, sizeof(viewProjection)) != 0;
                 const bool changed = forceLocalInvalidation || !sameLight || previous.dynamicSkinned != dynamicSkinned ||
-                    viewChanged;
+                    (dynamicSkinned && previous.deformationAtRest != frame->deformationAtRest) || viewChanged;
                 // A face given to another light starts over but has not moved: only the same light's view moving counts.
                 const uint32_t framesSinceMoved = (forceLocalInvalidation || (sameLight && viewChanged))
                     ? 0u
                     : (sameLight && previous.framesSinceMoved != UINT32_MAX ? previous.framesSinceMoved + 1u : UINT32_MAX);
                 const bool moving = framesSinceMoved < VsmLocalMovingHoldFrames;
-                previous = {true, local.lightIndex, dynamicSkinned, viewProjection, framesSinceMoved};
+                previous = {true, local.lightIndex, dynamicSkinned, frame->deformationAtRest, viewProjection, framesSinceMoved};
                 localFaceSeen[face] = true;
                 const uint32_t firstSlice = VsmFirstLocalSlice + face * VsmLocalSlicesPerFace;
                 // A face's texels widen with depth: texelWorldSize is mip 0's at unit view depth.
@@ -539,6 +542,7 @@ void VirtualShadowMapSetupPass::Update(const org::UpdateExecutionContext& execut
                     info.clipLevel = s; // 0: mip 0's slice; 1: the slice of mips 1-7
                     info.flags = VsmClipmapValidFlag | VsmClipmapLocalFlag |
                         (dynamicSkinned ? VsmClipmapDynamicSkinnedFlag : 0u) |
+                        (dynamicSkinned && frame->deformationAtRest ? VsmClipmapDeformationAtRestFlag : 0u) |
                         (changed ? VsmClipmapInvalidateFlag : 0u) |
                         (local.viewIds.size() > 1u ? VsmClipmapCubeFlag : 0u);
                     // Receivers mark this face's pages, and the lookup picks its mip, with this bias.
